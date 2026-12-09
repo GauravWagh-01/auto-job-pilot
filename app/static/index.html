@@ -624,6 +624,24 @@
 
         <article class="card">
           <div class="card-header">
+            <h2>Conversion Funnel &amp; Portal/Profile Performance</h2>
+            <span class="muted" id="analytics-total-label">Applied → Offer Conversion</span>
+          </div>
+          <div id="analytics-funnel-wrap" style="margin-bottom:14px;"></div>
+          <div class="grid-2">
+            <div>
+              <h3>Conversion by Portal</h3>
+              <div id="analytics-by-portal" class="muted">Loading portal metrics...</div>
+            </div>
+            <div>
+              <h3>Conversion by Resume Profile</h3>
+              <div id="analytics-by-profile" class="muted">Loading profile metrics...</div>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
             <h2>Stop-Reason Categories (Why Applications Paused)</h2>
             <a class="btn btn-secondary btn-sm" href="#stopped" onclick="switchTab('stopped')">Manage Stopped Queue →</a>
           </div>
@@ -1338,6 +1356,7 @@
           const d = JSON.parse(ev.data || "{}");
           pushLiveStepLine(`[${new Date().toLocaleTimeString()}] Result: ${d.title || ""} → ${d.status || ""}`);
           loadJobs();
+          loadAnalytics();
         });
         sseSource.addEventListener("cycle_finish", (ev) => {
           const d = JSON.parse(ev.data || "{}");
@@ -1351,6 +1370,7 @@
           pushLiveStepLine(`[${new Date().toLocaleTimeString()}] Cycle finished`);
           loadStatus();
           loadJobs();
+          loadAnalytics();
         });
         sseSource.addEventListener("log", (ev) => {
           const d = JSON.parse(ev.data || "{}");
@@ -2178,8 +2198,49 @@
     }
 
     async function refreshAll() {
-      await Promise.all([loadStatus(), loadResume(), loadConfig(), loadProfiles(), loadPortals(), loadJobs(), loadCapabilities()]);
+      await Promise.all([loadStatus(), loadResume(), loadConfig(), loadProfiles(), loadPortals(), loadJobs(), loadCapabilities(), loadAnalytics()]);
       renderChecklist();
+    }
+
+    async function loadAnalytics() {
+      const data = await api("/api/analytics");
+      const funnel = data.funnel || [];
+      const totalApplied = (funnel[0] && funnel[0].count) || 0;
+      document.getElementById("analytics-total-label").textContent = `${totalApplied} Applied across ${data.total_tracked || 0} tracked jobs`;
+
+      const colors = ["#3b82f6", "#6366f1", "#06b6d4", "#10b981", "#22c55e"];
+      const svgRows = funnel.map((st, idx) => {
+        const y = 12 + idx * 38;
+        const pct = totalApplied ? Math.max(8, Math.round((st.count / totalApplied) * 100)) : 8;
+        const barW = Math.round((pct / 100) * 380);
+        const col = colors[idx % colors.length];
+        return `
+          <text x="8" y="${y + 18}" fill="#cbd5e1" font-size="12.5" font-weight="600">${esc(st.stage)}</text>
+          <rect x="145" y="${y + 3}" width="380" height="22" rx="6" fill="#0b1220" stroke="#253350" />
+          <rect x="145" y="${y + 3}" width="${barW}" height="22" rx="6" fill="${col}" />
+          <text x="538" y="${y + 18}" fill="#f1f5f9" font-size="12.5" font-weight="700">${st.count} (${st.rate_pct}%)</text>
+        `;
+      }).join("");
+      document.getElementById("analytics-funnel-wrap").innerHTML = `
+        <svg viewBox="0 0 650 206" role="img" aria-label="Application Conversion Funnel" style="width:100%;max-width:740px;height:auto;display:block;">
+          ${svgRows}
+        </svg>
+      `;
+
+      const renderMini = (rows, labelKey) => {
+        if (!rows.length) return `<div class="muted">No data yet.</div>`;
+        return `<div style="display:flex;flex-direction:column;gap:8px;">` + rows.slice(0, 6).map(r => `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;background:var(--bg);border:1px solid var(--border);border-radius:8px;gap:8px;">
+            <div>
+              <strong>${esc(r[labelKey])}</strong>
+              <div class="muted" style="font-size:11.5px;">${r.applied}/${r.total} applied (${r.apply_rate_pct}%) · ${r.interviews} interview(s)</div>
+            </div>
+            <span class="badge ${r.interview_rate_pct > 0 ? "b-ok" : "b-info"}">${r.interview_rate_pct}% conv</span>
+          </div>
+        `).join("") + `</div>`;
+      };
+      document.getElementById("analytics-by-portal").innerHTML = renderMini(data.by_portal || [], "portal");
+      document.getElementById("analytics-by-profile").innerHTML = renderMini(data.by_profile || [], "profile");
     }
 
     const initialTab = window.location.hash.replace("#", "");

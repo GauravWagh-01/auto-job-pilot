@@ -1,9 +1,11 @@
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 from starlette.requests import Request
 
 from app.main import create_app
+from app.models import ApplicationRecord, ApplicationStatus
 
 
 def _make_dummy_request(path: str = "/api/events") -> Request:
@@ -51,3 +53,93 @@ def test_sse_events_endpoint_and_service_broadcast(tmp_path: Path):
     payload = json.loads(data_line.removeprefix("data: "))
     assert payload["type"] == "snapshot"
     assert "cycle_in_progress" in payload
+
+
+def test_analytics_endpoint_funnel_and_conversions(tmp_path: Path):
+    app = create_app(data_dir=tmp_path, start_scheduler=False)
+    tracker = app.state.service.get_tracker()
+    now = datetime.now(timezone.utc)
+    records = [
+        ApplicationRecord(
+            job_id="a1",
+            title="Java Dev",
+            company="A",
+            source="LinkedIn Jobs",
+            match_score=95.0,
+            applied_at=now,
+            apply_method="Easy Apply",
+            expected_result_date="2026-12-16",
+            status=ApplicationStatus.OFFER.value,
+            status_channel="IMAP",
+            last_checked_at=now,
+            job_url="https://example.com/1",
+            profile_name="Java Resume",
+        ),
+        ApplicationRecord(
+            job_id="a2",
+            title="Python Dev",
+            company="B",
+            source="LinkedIn Jobs",
+            match_score=90.0,
+            applied_at=now,
+            apply_method="Easy Apply",
+            expected_result_date="2026-12-16",
+            status=ApplicationStatus.INTERVIEW.value,
+            status_channel="IMAP",
+            last_checked_at=now,
+            job_url="https://example.com/2",
+            profile_name="Java Resume",
+        ),
+        ApplicationRecord(
+            job_id="a3",
+            title="Backend Dev",
+            company="C",
+            source="Naukri.com",
+            match_score=85.0,
+            applied_at=now,
+            apply_method="Quick Apply",
+            expected_result_date="2026-12-16",
+            status=ApplicationStatus.APPLIED.value,
+            status_channel="Portal",
+            last_checked_at=now,
+            job_url="https://example.com/3",
+            profile_name="Python Resume",
+        ),
+        ApplicationRecord(
+            job_id="a4",
+            title="SDE",
+            company="D",
+            source="Naukri.com",
+            match_score=80.0,
+            applied_at=now,
+            apply_method="Form Review",
+            expected_result_date="2026-12-16",
+            status=ApplicationStatus.ACTION_NEEDED_FORM.value,
+            status_channel="Manual",
+            last_checked_at=now,
+            job_url="https://example.com/4",
+            profile_name="Python Resume",
+        ),
+    ]
+    tracker.upsert_records(records)
+
+    route_map = {r.path: r.endpoint for r in app.routes if hasattr(r, "endpoint")}
+    res = route_map["/api/analytics"]()
+    assert res["total_tracked"] == 4
+    funnel = {f["stage"]: f for f in res["funnel"]}
+    assert funnel["Applied"]["count"] == 3
+    assert funnel["Email Confirmed"]["count"] == 2
+    assert funnel["Assessment"]["count"] == 2
+    assert funnel["Interview"]["count"] == 2
+    assert funnel["Offer"]["count"] == 1
+
+    by_portal = {p["portal"]: p for p in res["by_portal"]}
+    assert by_portal["LinkedIn Jobs"]["interviews"] == 2
+    assert by_portal["LinkedIn Jobs"]["interview_rate_pct"] == 100.0
+    assert by_portal["Naukri.com"]["applied"] == 1
+    assert by_portal["Naukri.com"]["stopped"] == 1
+
+    by_profile = {p["profile"]: p for p in res["by_profile"]}
+    assert by_profile["Java Resume"]["offers"] == 1
+    assert by_profile["Java Resume"]["interview_rate_pct"] == 100.0
+

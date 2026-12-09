@@ -15,7 +15,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from app.models import ApplicationRecord, classify_stop_category
+from app.models import ApplicationRecord, ApplicationStatus, classify_stop_category
 
 
 HEADERS = [
@@ -271,3 +271,91 @@ class ExcelTracker:
                 f"Main Excel file is open/locked; saved latest copy to {backup.name}. "
                 "Close Excel so updates sync to the main file."
             )
+
+
+def compute_application_analytics(records: List[ApplicationRecord]) -> dict:
+    """Compute cumulative conversion funnel and per-portal/per-profile conversion metrics."""
+    applied_statuses = {
+        ApplicationStatus.APPLIED.value,
+        ApplicationStatus.EMAIL_CONFIRMED.value,
+        ApplicationStatus.ASSESSMENT.value,
+        ApplicationStatus.INTERVIEW.value,
+        ApplicationStatus.OFFER.value,
+        ApplicationStatus.FOLLOW_UP_DUE.value,
+    }
+    email_statuses = {
+        ApplicationStatus.EMAIL_CONFIRMED.value,
+        ApplicationStatus.ASSESSMENT.value,
+        ApplicationStatus.INTERVIEW.value,
+        ApplicationStatus.OFFER.value,
+    }
+    assessment_statuses = {
+        ApplicationStatus.ASSESSMENT.value,
+        ApplicationStatus.INTERVIEW.value,
+        ApplicationStatus.OFFER.value,
+    }
+    interview_statuses = {
+        ApplicationStatus.INTERVIEW.value,
+        ApplicationStatus.OFFER.value,
+    }
+    offer_statuses = {ApplicationStatus.OFFER.value}
+
+    applied_cnt = sum(1 for r in records if r.status in applied_statuses)
+    email_cnt = sum(1 for r in records if r.status in email_statuses)
+    assess_cnt = sum(1 for r in records if r.status in assessment_statuses)
+    interview_cnt = sum(1 for r in records if r.status in interview_statuses)
+    offer_cnt = sum(1 for r in records if r.status in offer_statuses)
+
+    base = max(1, applied_cnt)
+    funnel = [
+        {"stage": "Applied", "count": applied_cnt, "rate_pct": 100.0 if applied_cnt else 0.0},
+        {"stage": "Email Confirmed", "count": email_cnt, "rate_pct": round(email_cnt / base * 100.0, 1)},
+        {"stage": "Assessment", "count": assess_cnt, "rate_pct": round(assess_cnt / base * 100.0, 1)},
+        {"stage": "Interview", "count": interview_cnt, "rate_pct": round(interview_cnt / base * 100.0, 1)},
+        {"stage": "Offer", "count": offer_cnt, "rate_pct": round(offer_cnt / base * 100.0, 1)},
+    ]
+
+    def _aggregate_by(key_fn):
+        buckets: Dict[str, dict] = {}
+        for r in records:
+            k = key_fn(r)
+            b = buckets.setdefault(
+                k,
+                {"name": k, "total": 0, "applied": 0, "email_confirmed": 0, "interviews": 0, "offers": 0, "stopped": 0},
+            )
+            b["total"] += 1
+            if r.status in applied_statuses:
+                b["applied"] += 1
+            if r.status in email_statuses:
+                b["email_confirmed"] += 1
+            if r.status in interview_statuses:
+                b["interviews"] += 1
+            if r.status in offer_statuses:
+                b["offers"] += 1
+            if r.stop_category and r.stop_category != "Employer Rejected":
+                b["stopped"] += 1
+
+        out = []
+        for b in buckets.values():
+            denom = max(1, b["applied"])
+            b["apply_rate_pct"] = round(b["applied"] / max(1, b["total"]) * 100.0, 1)
+            b["response_rate_pct"] = round(b["email_confirmed"] / denom * 100.0, 1) if b["applied"] else 0.0
+            b["interview_rate_pct"] = round(b["interviews"] / denom * 100.0, 1) if b["applied"] else 0.0
+            out.append(b)
+        return sorted(out, key=lambda x: (x["applied"], x["total"]), reverse=True)
+
+    by_portal = [
+        {"portal": row.pop("name"), **row}
+        for row in _aggregate_by(lambda r: r.source or "Unknown")
+    ]
+    by_profile = [
+        {"profile": row.pop("name"), **row}
+        for row in _aggregate_by(lambda r: r.profile_name or "Default")
+    ]
+
+    return {
+        "total_tracked": len(records),
+        "funnel": funnel,
+        "by_portal": by_portal,
+        "by_profile": by_profile,
+    }

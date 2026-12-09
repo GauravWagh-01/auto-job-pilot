@@ -19,6 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app.config import ConfigStore, DEFAULT_DATA_DIR
+from app.excel_tracker import compute_application_analytics
 from app.latex_resume import DEFAULT_SAMPLE_LATEX, find_native_latex_compiler, tailor_and_compile_resume
 from app.models import ApplicationStatus, CustomPortalConfig, JobListing, PortalAccountConfig, ResumeSlot
 from app.portals.browser_portal import (
@@ -265,6 +266,11 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, start_scheduler: bool = True) 
             status_filter=status,
             category_filter=category,
         )
+
+    @app.get("/api/analytics")
+    def get_analytics():
+        tracker = service.get_tracker()
+        return compute_application_analytics(tracker.load_records())
 
     @app.post("/api/jobs/{job_id}/apply")
     def apply_single_job(job_id: str):
