@@ -9,12 +9,13 @@ Edge/Chrome browser over CDP (e.g. http://127.0.0.1:9222) and importing cookies.
 from __future__ import annotations
 
 import hashlib
+import json
 import queue
 import re
+import sqlite3
 import threading
 import time
 from datetime import datetime, timezone
-import json
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 from urllib.parse import urljoin, urlparse
@@ -75,10 +76,74 @@ def _lock_for_profile(profile_dir: Path) -> threading.Lock:
     return _get_lock(str(profile_dir.resolve()))
 
 
-def _has_cookie_db(profile_dir: Path) -> bool:
+def _cookie_db_path(profile_dir: Path) -> Optional[Path]:
     if not profile_dir.exists():
+        return None
+    for rel in (Path("Default") / "Network" / "Cookies", Path("Default") / "Cookies"):
+        cand = profile_dir / rel
+        if cand.exists():
+            return cand
+    return None
+
+
+def _has_cookie_db(profile_dir: Path) -> bool:
+    return _cookie_db_path(profile_dir) is not None
+
+
+def is_cdp_reachable(cdp_url: str, timeout: float = 1.2) -> bool:
+    """Return True if a Chrome/Edge DevTools endpoint responds on cdp_url."""
+    if not cdp_url or not cdp_url.strip():
         return False
-    return (profile_dir / "Default" / "Network" / "Cookies").exists() or (profile_dir / "Default" / "Cookies").exists()
+    try:
+        resp = httpx.get(f"{cdp_url.strip().rstrip('/')}/json/version", timeout=timeout)
+        return resp.status_code == 200
+    except Exception:
+        return False
+
+
+def has_domain_cookies(
+    profile_dir: Path,
+    domain_url: str,
+    required_cookie_names: Tuple[str, ...] = (),
+) -> bool:
+    """Return True only if non-expired cookies for domain_url's base domain exist in SQLite."""
+    db_path = _cookie_db_path(profile_dir)
+    if db_path is None:
+        return False
+    base = _base_domain(domain_url)
+    if not base:
+        return True
+
+    # Chromium stores expires_utc as microseconds since 1601-01-01 00:00:00 UTC (0 = session cookie)
+    now_webkit_us = int((time.time() + 11644473600) * 1_000_000)
+    conn = None
+    try:
+        uri = f"file:{db_path.as_posix()}?mode=ro"
+        conn = sqlite3.connect(uri, uri=True, timeout=0.5)
+        cur = conn.cursor()
+        rows = cur.execute(
+            "SELECT name, expires_utc FROM cookies WHERE (host_key = ? OR host_key = ? OR host_key LIKE ?)",
+            (base, f".{base}", f"%.{base}"),
+        ).fetchall()
+        valid_names = [
+            str(name)
+            for name, exp in rows
+            if exp is None or int(exp) == 0 or int(exp) > now_webkit_us
+        ]
+        if not valid_names:
+            return False
+        if required_cookie_names:
+            low_valid = {n.lower() for n in valid_names}
+            return any(req.lower() in low_valid for req in required_cookie_names)
+        return True
+    except Exception:
+        return False
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
 
 
 def resolve_profile_dir(browser_profiles_dir: Path, portal_id: str) -> Path:
@@ -92,8 +157,14 @@ def resolve_profile_dir(browser_profiles_dir: Path, portal_id: str) -> Path:
     return shared_dir
 
 
-def has_saved_session(profile_dir: Path) -> bool:
-    """Return True if a persistent browser profile has an initialized Chromium Cookies database."""
+def has_saved_session(
+    profile_dir: Path,
+    domain_url: str = "",
+    required_cookie_names: Tuple[str, ...] = (),
+) -> bool:
+    """Return True if profile_dir has saved cookies (scoped to domain_url when provided)."""
+    if domain_url:
+        return has_domain_cookies(profile_dir, domain_url, required_cookie_names=required_cookie_names)
     return _has_cookie_db(profile_dir)
 
 
@@ -309,9 +380,13 @@ def open_interactive_login(
             _navigate_and_prefill(page, spec, portal_cfg)
 
             if is_cdp:
-                msg = f"Opened {spec.name} in your running browser tab via CDP. Sign in there directly."
-                callback(True, msg)
-                return True, msg
+                ok_cdp, msg_cdp = _verify_portal_auth_on_context(ctx, spec)
+                if ok_cdp:
+                    callback(True, f"{spec.name} is signed in via your CDP browser.")
+                    return True, msg_cdp
+                msg = f"Opened {spec.name} in your CDP browser tab. Complete sign-in there, then click '✓ Verify'."
+                callback(False, msg)
+                return False, msg
 
             deadline_ms = timeout_seconds * 1000
             elapsed = 0
@@ -334,12 +409,13 @@ def open_interactive_login(
                     break
                 elapsed += 800
 
-            li_logged_in = True
-            try:
-                if any(s.portal_id == "linkedin" for s, _ in opened_specs):
-                    li_logged_in = _verify_linkedin_feed_on_context(ctx)
-            except Exception:
-                li_logged_in = False
+            results: List[Tuple[PortalSpec, Callable[[bool, str], None], bool, str]] = []
+            for s, cb in opened_specs:
+                try:
+                    ok_s, msg_s = _verify_portal_auth_on_context(ctx, s)
+                except Exception as exc:
+                    ok_s, msg_s = False, f"{s.name} verification error: {exc}"
+                results.append((s, cb, ok_s, msg_s))
 
             try:
                 ctx.close()
@@ -347,18 +423,17 @@ def open_interactive_login(
                 pass
 
         stamp = datetime.now(timezone.utc).strftime("%H:%M:%S")
-        for s, cb in opened_specs:
-            if s.portal_id == "linkedin" and not li_logged_in:
-                cb(
-                    False,
-                    "LinkedIn sign-in did not reach an authenticated /feed session. Keep the browser open until your LinkedIn Home feed loads, or use CDP mode.",
-                )
+        any_ok = False
+        for s, cb, ok_s, msg_s in results:
+            if ok_s:
+                any_ok = True
+                cb(True, f"Shared browser session verified for {s.name} at {stamp} UTC ({msg_s}).")
             else:
-                cb(True, f"Shared browser session saved for {s.name} at {stamp} UTC.")
-        return li_logged_in, (
-            f"Shared browser session saved at {stamp} UTC."
-            if li_logged_in
-            else "LinkedIn sign-in incomplete (/feed did not authenticate)."
+                cb(False, f"{s.name} sign-in did not complete ({msg_s}).")
+        return any_ok, (
+            f"Shared browser session verified at {stamp} UTC."
+            if any_ok
+            else (results[0][3] if results else "Sign-in incomplete.")
         )
     except Exception as exc:
         msg = f"{spec.name} login browser error: {exc}"
@@ -446,16 +521,67 @@ def _verify_linkedin_feed_on_context(ctx) -> bool:
             pass
 
 
+def _verify_portal_auth_on_context(ctx, spec: PortalSpec) -> Tuple[bool, str]:
+    """Verify live authentication for any browser PortalSpec using domain cookies + auth check."""
+    if spec.portal_id == "linkedin":
+        ok = _verify_linkedin_feed_on_context(ctx)
+        return ok, (
+            "LinkedIn /feed verified authenticated."
+            if ok
+            else "LinkedIn /feed redirected to login (sign in via Shared Tab, CDP, or full cookies JSON)."
+        )
+
+    target_url = spec.verify_url or spec.login_url
+    base = _base_domain(spec.login_url)
+    try:
+        cookies = [c for c in ctx.cookies() if base in (c.get("domain") or "").lstrip(".").lower()]
+    except Exception:
+        cookies = []
+
+    if not cookies:
+        return False, f"No session cookies found for {spec.name} ({base}). Sign in first."
+
+    if spec.auth_cookie_names:
+        cnames = {str(c.get("name") or "").lower() for c in cookies if c.get("value")}
+        if not any(req.lower() in cnames for req in spec.auth_cookie_names):
+            return False, f"Missing {spec.name} authentication cookie (sign in completely via Shared Tab or Cookies)."
+
+    pg = ctx.new_page()
+    try:
+        pg.goto(target_url, wait_until="domcontentloaded", timeout=20000)
+        pg.wait_for_timeout(1200)
+        cur_low = (pg.url or "").lower()
+        if any(tok in cur_low for tok in ("/login", "/nlogin", "/auth", "authwall", "/checkpoint")):
+            return False, f"{spec.name} redirected to login page ({pg.url})."
+        if _detect_login_wall(pg):
+            return False, f"{spec.name} still shows a login prompt."
+        if _detect_gate(pg):
+            return False, f"{spec.name} paused at a CAPTCHA/security check."
+        return True, f"{spec.name} session verified authenticated."
+    except Exception as exc:
+        return False, f"{spec.name} verification load error: {exc}"
+    finally:
+        try:
+            pg.close()
+        except Exception:
+            pass
+
+
 def verify_portal_session(
     spec: PortalSpec,
     profile_dir: Path,
     browser_channel: str = "chromium",
     cdp_url: str = "",
 ) -> Tuple[bool, str]:
-    """Verify whether a saved browser session is genuinely authenticated."""
-    if spec.portal_id != "linkedin":
-        ok = bool(cdp_url) or has_saved_session(profile_dir)
-        return ok, "Session ready." if ok else "No saved session."
+    """Verify whether a saved browser or live CDP session is genuinely authenticated."""
+    cdp_active = is_cdp_reachable(cdp_url)
+    if cdp_url and not cdp_active and not has_domain_cookies(profile_dir, spec.login_url, spec.auth_cookie_names):
+        return False, f"CDP browser at {cdp_url} is offline and no saved cookies exist for {spec.name}."
+
+    effective_cdp = cdp_url if cdp_active else ""
+    if not effective_cdp and not has_domain_cookies(profile_dir, spec.login_url, spec.auth_cookie_names):
+        return False, f"No saved session cookies for {spec.name}. Sign in via Shared Tab or import cookies."
+
     try:
         from playwright.sync_api import sync_playwright
     except Exception as exc:
@@ -467,20 +593,16 @@ def verify_portal_session(
     try:
         with sync_playwright() as p:
             ctx, page, is_cdp = _launch_or_attach_context(
-                p, profile_dir, headless=True, browser_channel=browser_channel, cdp_url=cdp_url
+                p, profile_dir, headless=True, browser_channel=browser_channel, cdp_url=effective_cdp
             )
             try:
                 page.close()
             except Exception:
                 pass
-            ok = _verify_linkedin_feed_on_context(ctx)
+            ok, msg = _verify_portal_auth_on_context(ctx, spec)
             if not is_cdp:
                 ctx.close()
-        return ok, (
-            "LinkedIn /feed verified authenticated."
-            if ok
-            else "LinkedIn /feed redirected to login (paste full cookies JSON or sign in via Shared Tab / CDP)."
-        )
+        return ok, msg
     except Exception as exc:
         return False, f"Session verification error: {exc}"
     finally:

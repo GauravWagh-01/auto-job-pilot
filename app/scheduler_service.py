@@ -22,6 +22,8 @@ from app.job_matcher import match_jobs
 from app.job_searchers import search_all_sources
 from app.latex_resume import tailor_and_compile_resume
 from app.models import ApplicationRecord, ApplicationStatus, CycleSummary, JobListing, MatchResult, ResumeProfile, ResumeSlot
+from app.portals.browser_portal import has_saved_session, is_cdp_reachable, resolve_profile_dir
+from app.portals.registry import list_all_portal_specs
 from app.resume_parser import parse_resume, parse_resume_text
 
 
@@ -348,15 +350,23 @@ class JobPilotService:
             ApplicationStatus.STOPPED_DAILY_LIMIT.value,
         }
         unauth_sources = set()
-        if not cfg.automation.cdp_url:
-            for pid, pcfg in cfg.portals.items():
-                if pid in ("linkedin", "glassdoor", "instahyre", "wellfound") and not pcfg.session_saved:
-                    unauth_sources.add(pid)
+        cdp_live = is_cdp_reachable(cfg.automation.cdp_url)
+        if not cdp_live:
+            for spec in list_all_portal_specs(cfg.custom_portals):
+                if spec.kind != "browser" or not spec.requires_login:
+                    continue
+                pcfg = cfg.portals.get(spec.portal_id)
+                is_saved = bool(pcfg.session_saved) if pcfg else any(cp.portal_id == spec.portal_id and cp.session_saved for cp in cfg.custom_portals)
+                pdir = resolve_profile_dir(self.store.browser_profiles_dir, spec.portal_id)
+                has_cookies = has_saved_session(pdir, spec.login_url, spec.auth_cookie_names)
+                if not is_saved or not has_cookies:
+                    unauth_sources.add(spec.portal_id)
+                    unauth_sources.add(spec.name.lower())
 
         def _is_blocked_portal(rec: ApplicationRecord) -> bool:
             src_low = rec.source.lower()
             if rec.status == ApplicationStatus.ACTION_NEEDED_CAPTCHA.value:
-                return any(pid in src_low for pid in unauth_sources)
+                return any(tok in src_low for tok in unauth_sources)
             return False
 
         def _matches_filters(rec: ApplicationRecord) -> bool:

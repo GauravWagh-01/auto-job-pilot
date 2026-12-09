@@ -23,9 +23,11 @@ from app.excel_tracker import compute_application_analytics
 from app.latex_resume import DEFAULT_SAMPLE_LATEX, find_native_latex_compiler, tailor_and_compile_resume
 from app.models import ApplicationStatus, CustomPortalConfig, JobListing, PortalAccountConfig, ResumeSlot
 from app.portals.browser_portal import (
+    _has_cookie_db,
     clear_portal_cookies_in_profile,
     has_saved_session,
     import_cookies_to_profile,
+    is_cdp_reachable,
     open_interactive_login,
     resolve_profile_dir,
     verify_portal_session,
@@ -351,6 +353,8 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, start_scheduler: bool = True) 
         cfg = store.load()
         masked = cfg.masked_dict()
         custom_map = {cp.portal_id: cp for cp in cfg.custom_portals}
+        cdp_url = (cfg.automation.cdp_url or "").strip()
+        cdp_live = is_cdp_reachable(cdp_url) if cdp_url else False
         items = []
         for spec in list_all_portal_specs(cfg.custom_portals):
             if spec.portal_id in masked.get("portals", {}):
@@ -366,10 +370,29 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, start_scheduler: bool = True) 
             profile_dir = resolve_profile_dir(store.browser_profiles_dir, spec.portal_id)
             if spec.kind != "browser":
                 saved = True
-            elif spec.portal_id == "linkedin":
-                saved = bool(cfg.automation.cdp_url) or bool(pcfg.get("session_saved", False))
+                connection_state = "api_ready"
+                status_detail = "Automatic public feed — works without login."
             else:
-                saved = has_saved_session(profile_dir) or bool(cfg.automation.cdp_url)
+                raw_saved = bool(pcfg.get("session_saved", False))
+                domain_cookies_ok = has_saved_session(profile_dir, spec.login_url, spec.auth_cookie_names)
+                cookie_db_exists = _has_cookie_db(profile_dir)
+                if raw_saved and (domain_cookies_ok or cdp_live or (not cdp_url and not cookie_db_exists)):
+                    saved = True
+                    connection_state = "cdp_live" if cdp_live else "connected"
+                    status_detail = "Active in live CDP browser." if cdp_live else "Verified browser session cookies ready."
+                elif domain_cookies_ok and not raw_saved:
+                    saved = False
+                    connection_state = "unverified"
+                    status_detail = "Domain cookies detected; click '✓ Verify' to confirm active sign-in."
+                elif cdp_url and not cdp_live:
+                    saved = False
+                    connection_state = "cdp_offline"
+                    status_detail = f"CDP offline ({cdp_url}); launch CDP browser or use Shared Tab."
+                else:
+                    saved = False
+                    connection_state = "needs_login"
+                    status_detail = "Not signed in yet — click Shared Tab or import Cookies."
+
             items.append(
                 {
                     "portal_id": spec.portal_id,
@@ -385,6 +408,10 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, start_scheduler: bool = True) 
                     "username": pcfg.get("username", ""),
                     "password": pcfg.get("password", ""),
                     "session_saved": saved,
+                    "connection_state": connection_state,
+                    "status_detail": status_detail,
+                    "cdp_configured": bool(cdp_url),
+                    "cdp_reachable": cdp_live,
                     "last_login_at": pcfg.get("last_login_at"),
                 }
             )
@@ -445,14 +472,15 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, start_scheduler: bool = True) 
 
         def _on_login_done(ok: bool, msg: str) -> None:
             service._log(msg)
-            if ok and (cdp_url or has_saved_session(profile_dir)):
+            if ok:
                 now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
                 update_portal(
                     portal_id,
                     {"enabled": True, "session_saved": True, "last_login_at": now_iso},
                 )
-            elif not ok:
+            else:
                 update_portal(portal_id, {"session_saved": False})
+            service.emit_event("portal_status", {"portal_id": portal_id, "ok": ok, "message": msg})
 
         def _bg_login():
             service._log(f"Opening {spec.name} login tab (Login via: {pcfg.login_via})...")
@@ -766,14 +794,36 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, start_scheduler: bool = True) 
             "excel_backup_exists": latest_backup.exists(),
         }
 
+    @app.post("/api/portals/{portal_id}/verify")
+    def verify_single_portal(portal_id: str):
+        cfg = store.load()
+        spec = get_portal_spec(portal_id, cfg.custom_portals)
+        if not spec:
+            raise HTTPException(status_code=404, detail=f"Unknown portal: {portal_id}")
+        if spec.kind != "browser":
+            return {"ok": True, "message": f"{spec.name} is a free public API (no login needed).", "items": _serialize_portals()}
+        pdir = resolve_profile_dir(store.browser_profiles_dir, spec.portal_id)
+        ok, msg = verify_portal_session(
+            spec,
+            pdir,
+            browser_channel=cfg.automation.browser_channel,
+            cdp_url=cfg.automation.cdp_url,
+        )
+        now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+        update_portal(portal_id, {"session_saved": ok, "last_login_at": now_iso if ok else None})
+        service._log(f"Verify {spec.name}: {'OK' if ok else 'Failed'} — {msg}")
+        service.emit_event("portal_status", {"portal_id": portal_id, "ok": ok, "message": msg})
+        return {"ok": ok, "message": msg, "items": _serialize_portals()}
+
     @app.post("/api/portals/verify-all")
     def verify_all_portals():
         cfg = store.load()
+        custom_map = {cp.portal_id: cp for cp in cfg.custom_portals}
         checked = []
         for spec in list_all_portal_specs(cfg.custom_portals):
             if spec.kind != "browser":
                 continue
-            pcfg = cfg.portals.get(spec.portal_id)
+            pcfg = cfg.portals.get(spec.portal_id) or custom_map.get(spec.portal_id)
             if not pcfg or not pcfg.enabled:
                 continue
             pdir = resolve_profile_dir(store.browser_profiles_dir, spec.portal_id)
@@ -785,6 +835,7 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, start_scheduler: bool = True) 
             )
             now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
             update_portal(spec.portal_id, {"session_saved": ok, "last_login_at": now_iso if ok else None})
+            service.emit_event("portal_status", {"portal_id": spec.portal_id, "ok": ok, "message": msg})
             checked.append({"portal_id": spec.portal_id, "name": spec.name, "ok": ok, "message": msg})
         return {"checked": checked, "items": _serialize_portals()}
 

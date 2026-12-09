@@ -17,6 +17,8 @@ class PortalSpec:
     requires_login: bool
     login_url: str
     search_url_template: str
+    verify_url: str = ""
+    auth_cookie_names: tuple[str, ...] = ()
     public_search: bool = False
     supported_login_methods: tuple[str, ...] = (
         LoginMethod.BROWSER_SESSION.value,
@@ -140,6 +142,8 @@ PORTAL_REGISTRY: Dict[str, PortalSpec] = {
         public_search=True,
         login_url="https://www.naukri.com/nlogin/login",
         search_url_template="https://www.naukri.com/{query_slug}-jobs-in-{location_slug}",
+        verify_url="https://www.naukri.com/mnjuser/homepage",
+        auth_cookie_names=("nauk_at", "NKWAP"),
         description="India's #1 job portal — supports Google, Email/Password, or OTP browser session.",
         card_selectors=("div.srp-jobtuple-wrapper", "article.jobTuple", "div.cust-job-tuple"),
         title_selectors=("a.title", "a[title]"),
@@ -168,6 +172,8 @@ PORTAL_REGISTRY: Dict[str, PortalSpec] = {
         requires_login=True,
         login_url="https://www.linkedin.com/login",
         search_url_template="https://www.linkedin.com/jobs/search/?keywords={query}&location={location}&f_AL=true",
+        verify_url="https://www.linkedin.com/feed/",
+        auth_cookie_names=("li_at",),
         description="LinkedIn Jobs & Easy Apply — supports Google, Email/Password, and 2FA session.",
         card_selectors=("li.scaffold-layout__list-item", "li.jobs-search-results__list-item", "div.job-card-container", "div.base-card"),
         title_selectors=("a.job-card-container__link", "a.job-card-list__title", "h3.base-search-card__title", "a[href*='/jobs/view/']"),
@@ -187,6 +193,8 @@ PORTAL_REGISTRY: Dict[str, PortalSpec] = {
         public_search=True,
         login_url="https://secure.indeed.com/auth",
         search_url_template="https://in.indeed.com/jobs?q={query}&l={location}",
+        verify_url="https://in.indeed.com/",
+        auth_cookie_names=("SHOE", "PPID", "SID"),
         description="Indeed India / Global — supports Google or Email login via browser session.",
         card_selectors=("div.job_seen_beacon", "td.resultContent", "div.cardOutline"),
         title_selectors=("h2.jobTitle a", "a.jcs-JobTitle", "h2.jobTitle span"),
@@ -208,6 +216,8 @@ PORTAL_REGISTRY: Dict[str, PortalSpec] = {
         public_search=True,
         login_url="https://internshala.com/login/user",
         search_url_template="https://internshala.com/jobs/{query_slug}-jobs/",
+        verify_url="https://internshala.com/student/dashboard",
+        auth_cookie_names=("PHPSESSID", "l_t"),
         description="Fresher jobs & internships in India — supports Google or Email/Password login.",
         card_selectors=("div.individual_internship", "div.internship_meta"),
         title_selectors=("h3.job-internship-name a", "a.view_detail_button", ".profile h3"),
@@ -294,6 +304,8 @@ PORTAL_REGISTRY: Dict[str, PortalSpec] = {
         requires_login=True,
         login_url="https://www.instahyre.com/login/",
         search_url_template="https://www.instahyre.com/search-jobs/?job_functions={query}",
+        verify_url="https://www.instahyre.com/candidate/opportunities/",
+        auth_cookie_names=("sessionid",),
         supported_login_methods=(
             LoginMethod.BROWSER_SESSION.value,
             LoginMethod.GOOGLE.value,

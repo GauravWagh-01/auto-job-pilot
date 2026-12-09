@@ -902,6 +902,7 @@
         </div>
 
         <article class="card">
+          <div id="portals-cdp-banner" class="muted" style="margin-bottom:10px; padding:8px 12px; border:1px solid var(--border); border-radius:10px; display:none;"></div>
           <div class="filter-bar">
             <input type="text" id="portal-search" aria-label="Search job portals" placeholder="Search portals (LinkedIn, Naukri, Indeed...)" style="max-width:280px;" oninput="renderPortals()" />
             <select id="portal-filter" aria-label="Filter portals" style="max-width:190px;" onchange="renderPortals()">
@@ -1570,6 +1571,11 @@
             document.getElementById("overview-logs").textContent = logsCache.slice(0, 12).join("\n") || "No logs yet.";
           }
         });
+        sseSource.addEventListener("portal_status", (ev) => {
+          const d = JSON.parse(ev.data || "{}");
+          if (d.message) toast(d.message);
+          loadPortals();
+        });
         sseSource.addEventListener("error", () => {
           sseConnected = false;
           if (sseBadge) { sseBadge.textContent = "Polling Fallback"; sseBadge.className = "badge b-warn"; }
@@ -2013,20 +2019,50 @@
       });
 
       const grid = document.getElementById("portals-grid");
+      const banner = document.getElementById("portals-cdp-banner");
+      if (banner) {
+        const sample = portalsCache[0];
+        if (sample && sample.cdp_configured) {
+          banner.style.display = "block";
+          if (sample.cdp_reachable) {
+            banner.style.borderColor = "rgba(34, 197, 94, 0.35)";
+            banner.style.color = "var(--green)";
+            banner.textContent = "✓ Live CDP Browser connected — logins and auto-apply share your active Edge/Chrome window.";
+          } else {
+            banner.style.borderColor = "rgba(245, 158, 11, 0.4)";
+            banner.style.color = "var(--amber)";
+            banner.textContent = "⚠ CDP Browser URL is configured but offline. Run scripts/launch_same_browser_cdp.bat to use '🌐 Open Tab', or click '🔑 Shared Tab' / clear CDP URL in Settings.";
+          }
+        } else {
+          banner.style.display = "none";
+        }
+      }
       if (!filtered.length) {
         grid.innerHTML = emptyStateHtml("No Portals Match Filter", "Reset search or filter settings to view all job boards.", "Reset Filter", "document.getElementById('portal-search').value=''; document.getElementById('portal-filter').value='ALL'; renderPortals();");
         return;
       }
 
+      const stateBadge = (p) => {
+        if (p.kind === "api" || p.connection_state === "api_ready") return `<span class="badge b-info">Public API ✓</span>`;
+        if (p.connection_state === "cdp_live") return `<span class="badge b-ok">CDP Live ✓</span>`;
+        if (p.connection_state === "connected") return `<span class="badge b-ok">Connected ✓</span>`;
+        if (p.connection_state === "unverified") return `<span class="badge b-warn">Cookies Unverified</span>`;
+        if (p.connection_state === "cdp_offline") return `<span class="badge b-warn">CDP Offline</span>`;
+        return `<span class="badge b-warn">Sign In Needed</span>`;
+      };
+
       grid.innerHTML = filtered.map(p => {
-        const badge = p.kind === "api"
-          ? `<span class="badge b-info">Public API ✓</span>`
-          : (p.session_saved ? `<span class="badge b-ok">Connected ✓</span>` : `<span class="badge b-warn">Sign In Needed</span>`);
+        const badge = stateBadge(p);
         const methodOpts = (p.supported_login_methods || ["browser_session"]).map(m =>
           `<option value="${m}" ${m === p.login_via ? "selected" : ""}>${LOGIN_LABELS[m] || m}</option>`
         ).join("");
         const showCreds = p.kind === "browser" && p.login_via === "credentials";
+        const lastLoginLine = p.last_login_at ? ` (checked ${esc(String(p.last_login_at).slice(0, 16).replace("T", " "))})` : "";
+        const statusLine = p.kind === "browser" && p.status_detail
+          ? `<div class="muted" style="font-size:12px;">${esc(p.status_detail)}${lastLoginLine}</div>`
+          : "";
         const body = p.kind === "browser" ? `
+          ${statusLine}
           <div>
             <label class="field-label" for="pmethod-${p.portal_id}">Login Via</label>
             <select id="pmethod-${p.portal_id}" onchange="onPortalMethodChange('${p.portal_id}')">${methodOpts}</select>
@@ -2036,11 +2072,12 @@
             <input type="password" id="ppass-${p.portal_id}" aria-label="${esc(p.name)} password" placeholder="Password" value="${esc(p.password)}" />
           </div>
           <div class="portal-btns">
-            <button type="button" class="btn-primary btn-sm" onclick="openSameBrowser('${esc(p.login_url)}')">🌐 Open Tab</button>
+            <button type="button" class="btn-primary btn-sm" onclick="openSameBrowser('${esc(p.login_url)}', '${p.portal_id}')">🌐 Open Tab</button>
             <button type="button" class="btn-secondary btn-sm" onclick="loginPortal('${p.portal_id}')">🔑 Shared Tab</button>
+            <button type="button" class="btn-secondary btn-sm" onclick="verifyPortal('${p.portal_id}')">✓ Verify</button>
             <button type="button" class="btn-secondary btn-sm" onclick="openCookieModal('${p.portal_id}', '${esc(p.name)}')">📋 Cookies</button>
             <button type="button" class="btn-secondary btn-sm" onclick="savePortal('${p.portal_id}')">Save</button>
-            ${p.session_saved ? `<button type="button" class="btn-secondary btn-sm" onclick="logoutPortal('${p.portal_id}')">Logout</button>` : ""}
+            ${(p.session_saved || p.connection_state === "unverified") ? `<button type="button" class="btn-secondary btn-sm" onclick="logoutPortal('${p.portal_id}')">Logout</button>` : ""}
             ${p.is_custom ? `<button type="button" class="btn-secondary btn-sm" style="color:#fca5a5" onclick="deleteCustomPortal('${p.portal_id}')">Delete</button>` : ""}
           </div>
         ` : `
@@ -2091,9 +2128,21 @@
       await refreshAll();
     }
 
-    function openSameBrowser(url) {
+    function openSameBrowser(url, pid) {
+      const portal = portalsCache.find(x => x.portal_id === pid) || portalsCache[0];
       window.open(url, "_blank", "noopener");
-      toast("Opened login in a new tab of this browser!");
+      if (portal && portal.cdp_configured && !portal.cdp_reachable) {
+        toast("Opened in regular tab, but CDP is offline — run launch_same_browser_cdp.bat or use Shared Tab so Auto Job Pilot sees your login.");
+      } else {
+        toast("Opened login in a new tab of this browser!");
+      }
+    }
+
+    async function verifyPortal(pid) {
+      toast("Checking live session status...");
+      const res = await api(`/api/portals/${pid}/verify`, { method: "POST" });
+      toast(res.message || (res.ok ? "Portal connected!" : "Not signed in yet."));
+      await refreshAll();
     }
 
     async function loginPortal(pid) {
@@ -2103,7 +2152,8 @@
         body: JSON.stringify(collectPortalPayload(pid)),
       });
       toast(res.message || "Opening tab in shared browser...");
-      setTimeout(loadPortals, 6000);
+      setTimeout(loadPortals, 8000);
+      setTimeout(loadPortals, 20000);
     }
 
     async function logoutPortal(pid) {

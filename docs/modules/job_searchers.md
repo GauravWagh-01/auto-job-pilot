@@ -19,7 +19,7 @@ Aggregates job listings from free public JSON APIs and Playwright browser-based 
 - **`search_all_sources(sources, profile, limit_per_source=35, cfg=None, browser_profiles_dir=None) -> Tuple[List[JobListing], List[str]]`**:
   - Runs matching API fetchers for `remotive`, `arbeitnow`, `remoteok`, `himalayas`, `jobicy`.
   - For browser portals (`get_portal_spec`), resolves `profile_dir = resolve_profile_dir(...)`.
-  - If `spec.requires_login and not spec.public_search and not cdp_url and not has_saved_session(profile_dir)`, appends a non-fatal instruction note to `errors` and skips.
+  - If `spec.requires_login and not spec.public_search and not effective_cdp and not has_saved_session(profile_dir, spec.login_url, spec.auth_cookie_names)`, appends a non-fatal instruction note to `errors` and skips (`effective_cdp` is only truthy when `is_cdp_reachable(cdp_url)` succeeds).
   - Otherwise calls `search_browser_portal(...)` (capped at `min(15, limit_per_source)`).
   - Deduplicates all results by `(alphanumeric_lower(title), alphanumeric_lower(company))`.
 

@@ -17,7 +17,7 @@ FastAPI application factory (`create_app`), REST API endpoints, static dashboard
 | `GET /` | Serves `app/static/index.html` |
 | `GET /robots.txt`, `GET /sitemap.xml` | Local SEO discovery files |
 | `GET /api/health` | Health check (`{"ok": true, "service": "Auto Job Pilot"}`) |
-| `GET /api/status`, `GET /api/events` | Scheduler state snapshot and real-time Server-Sent Events (SSE) stream (`snapshot`, `cycle_start`, `job_step`, `job_status`, `cycle_finish`, `log`) |
+| `GET /api/status`, `GET /api/events` | Scheduler state snapshot and real-time Server-Sent Events (SSE) stream (`snapshot`, `cycle_start`, `job_step`, `job_status`, `cycle_finish`, `portal_status`, `log`) |
 | `GET /api/analytics` | Cumulative conversion funnel plus per-portal and per-profile conversion metrics |
 | `GET /api/config`, `PUT /api/config` | Masked config read and partial merge update (reschedules APScheduler) |
 | `GET /api/resume`, `POST /api/resume` | Get or upload default `.pdf`/`.docx`/`.txt`/`.md` resume |
@@ -27,12 +27,12 @@ FastAPI application factory (`create_app`), REST API endpoints, static dashboard
 | `POST /api/run-now`, `POST /api/sync-email` | Immediate search/apply cycle or IMAP status sync |
 | `GET /api/excel/download`, `POST /api/excel/open` | Download `.xlsx` or open locally via `os.startfile` |
 | `GET /api/profiles`, `POST /api/profiles`, `POST /api/profiles/{id}/toggle`, `DELETE /api/profiles/{id}` | Manage `ResumeSlot` profiles, active/paused state, and LaTeX code |
-| `POST /api/portals/verify-all` | Verify enabled browser portal sessions in batch |
+| `POST /api/portals/{id}/verify`, `POST /api/portals/verify-all` | Live-verify a single portal or all enabled built-in + custom browser portals |
 | `GET /api/system/capabilities` | Return runtime health for Playwright, LaTeX engine, CDP reachability, SMTP/IMAP, and Excel lock status |
 | `POST /api/profiles/{id}/resume` | Upload file (`.pdf`/`.docx`/`.txt`/`.tex`) to a specific profile |
 | `POST /api/profiles/sync-folder`, `POST /api/profiles/upload-folder` | Scan local folder or uploaded folder to auto-create profiles |
 | `POST /api/profiles/{id}/preview-pdf` | Tailor & compile LaTeX to PDF for a sample JD |
-| `GET /api/portals`, `PUT /api/portals/{id}` | List portals with `session_saved` status and update login settings |
+| `GET /api/portals`, `PUT /api/portals/{id}` | List portals with `session_saved`, `connection_state`, `status_detail`, `cdp_configured`, and `cdp_reachable` |
 | `POST /api/portals/{id}/login`, `POST /api/portals/{id}/logout` | Launch shared interactive login browser tab or clear session |
 | `POST /api/portals/{id}/import-cookies` | Import JSON cookies array or raw LinkedIn `li_at` token |
 | `POST /api/portals/custom`, `DELETE /api/portals/custom/{id}` | Add or remove custom job website plugins |

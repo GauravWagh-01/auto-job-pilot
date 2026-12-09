@@ -12,7 +12,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from app.models import JobListing, ResumeProfile
-from app.portals.browser_portal import has_saved_session, resolve_profile_dir, search_browser_portal
+from app.portals.browser_portal import has_saved_session, is_cdp_reachable, resolve_profile_dir, search_browser_portal
 from app.portals.registry import get_portal_spec
 
 if TYPE_CHECKING:
@@ -290,6 +290,10 @@ def search_all_sources(
     errors: List[str] = []
     custom_portals = cfg.custom_portals if cfg else []
     location_hint = cfg.candidate.location if cfg else "India"
+    cdp_url = cfg.automation.cdp_url if cfg else ""
+    cdp_live = is_cdp_reachable(cdp_url)
+    effective_cdp = cdp_url if cdp_live else ""
+    browser_channel = cfg.automation.browser_channel if cfg else "chromium"
 
     for src in sources:
         key = src.lower().strip()
@@ -311,10 +315,9 @@ def search_all_sources(
             continue
 
         profile_dir = resolve_profile_dir(browser_profiles_dir, spec.portal_id)
-        cdp_url = cfg.automation.cdp_url if cfg else ""
-        browser_channel = cfg.automation.browser_channel if cfg else "chromium"
-        if spec.requires_login and not spec.public_search and not cdp_url and not has_saved_session(profile_dir):
-            errors.append(f"{spec.name}: login session missing — click 'Open Login Tab' or 'Shared Tab' in Job Portals.")
+        has_domain_auth = has_saved_session(profile_dir, spec.login_url, spec.auth_cookie_names)
+        if spec.requires_login and not spec.public_search and not effective_cdp and not has_domain_auth:
+            errors.append(f"{spec.name}: login session missing — click 'Shared Tab' or import cookies in Job Portals.")
             continue
 
         found, err = search_browser_portal(
@@ -324,7 +327,7 @@ def search_all_sources(
             location=location_hint,
             limit=min(15, limit_per_source),
             browser_channel=browser_channel,
-            cdp_url=cdp_url,
+            cdp_url=effective_cdp,
         )
         collected.extend(found)
         if err:

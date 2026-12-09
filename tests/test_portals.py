@@ -265,3 +265,127 @@ def test_grounded_ollama_screening_fallback(monkeypatch):
     norm = normalize_cookies([{"name": "li_at", "value": '"AQED123"', "domain": ".linkedin.com"}])
     assert norm[0]["value"] == "AQED123"
     assert norm[0]["expires"] > 1700000000
+
+
+def _write_test_cookie_db(profile_dir: Path, rows: list[tuple[str, str, int]]) -> None:
+    import sqlite3
+
+    db_path = profile_dir / "Default" / "Network" / "Cookies"
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(db_path))
+    try:
+        conn.execute("CREATE TABLE cookies (name TEXT, host_key TEXT, expires_utc INTEGER)")
+        conn.executemany("INSERT INTO cookies (name, host_key, expires_utc) VALUES (?, ?, ?)", rows)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def test_domain_scoped_cookies_and_offline_cdp_not_connected(tmp_path: Path, monkeypatch):
+    from app.portals.browser_portal import has_domain_cookies, verify_portal_session
+
+    app = create_app(data_dir=tmp_path, start_scheduler=False)
+    route_map = {r.path: r.endpoint for r in app.routes if hasattr(r, "endpoint")}
+    shared_dir = app.state.store.browser_profiles_dir / "shared_session"
+
+    # Valid Naukri cookie (expires_utc=0 session cookie) + expired LinkedIn cookie (expires_utc=1)
+    _write_test_cookie_db(
+        shared_dir,
+        [
+            ("nauk_at", ".naukri.com", 0),
+            ("li_at", ".linkedin.com", 1),
+        ],
+    )
+
+    assert has_domain_cookies(shared_dir, "https://www.naukri.com", ("nauk_at",)) is True
+    assert has_domain_cookies(shared_dir, "https://www.naukri.com", ("missing_cookie",)) is False
+    assert has_domain_cookies(shared_dir, "https://www.linkedin.com", ("li_at",)) is False
+    assert has_domain_cookies(shared_dir, "https://in.indeed.com", ("SHOE",)) is False
+
+    # Configure offline CDP + stale session_saved flags on both LinkedIn and Glassdoor
+    cfg = app.state.store.load()
+    cfg.automation.cdp_url = "http://127.0.0.1:9222"
+    cfg.portals["linkedin"].session_saved = True
+    cfg.portals["glassdoor"].session_saved = True
+    cfg.portals["naukri"].session_saved = False
+    app.state.store.save(cfg)
+
+    monkeypatch.setattr("app.main.is_cdp_reachable", lambda *_a, **_kw: False)
+    monkeypatch.setattr("app.portals.browser_portal.is_cdp_reachable", lambda *_a, **_kw: False)
+
+    items = {p["portal_id"]: p for p in route_map["/api/portals"]()["items"]}
+    # LinkedIn & Glassdoor MUST NOT be marked Connected when CDP is offline & cookies don't exist
+    assert items["linkedin"]["session_saved"] is False
+    assert items["linkedin"]["connection_state"] == "cdp_offline"
+    assert items["glassdoor"]["session_saved"] is False
+    assert items["glassdoor"]["connection_state"] == "cdp_offline"
+    # Naukri has valid cookies on disk, but hasn't passed live verification -> unverified
+    assert items["naukri"]["session_saved"] is False
+    assert items["naukri"]["connection_state"] == "unverified"
+
+    ok, msg = verify_portal_session(
+        get_portal_spec("linkedin"),
+        shared_dir,
+        cdp_url="http://127.0.0.1:9222",
+    )
+    assert ok is False
+    assert "CDP" in msg or "cookies" in msg.lower()
+
+
+def test_verify_single_and_all_including_custom_portals(tmp_path: Path, monkeypatch):
+    app = create_app(data_dir=tmp_path, start_scheduler=False)
+    route_map = {r.path: r.endpoint for r in app.routes if hasattr(r, "endpoint")}
+
+    route_map["/api/portals/custom"](
+        CustomPortalPayload(
+            name="Hirist",
+            login_url="https://www.hirist.tech/login",
+            search_url_template="https://www.hirist.tech/search/{query}",
+            login_via="google",
+        )
+    )
+    route_map["/api/portals/{portal_id}"]("naukri", {"enabled": True})
+    route_map["/api/portals/{portal_id}"]("custom_hirist", {"enabled": True, "session_saved": True})
+
+    def fake_verify(spec, profile_dir, browser_channel="chromium", cdp_url=""):
+        if spec.portal_id == "naukri":
+            return True, "Naukri session verified."
+        return False, "Not signed in on Hirist."
+
+    monkeypatch.setattr("app.main.verify_portal_session", fake_verify)
+
+    single = route_map["/api/portals/{portal_id}/verify"]("naukri")
+    assert single["ok"] is True
+    assert app.state.store.load().portals["naukri"].session_saved is True
+
+    all_res = route_map["/api/portals/verify-all"]()
+    checked_ids = {item["portal_id"]: item for item in all_res["checked"]}
+    assert "naukri" in checked_ids and checked_ids["naukri"]["ok"] is True
+    assert "custom_hirist" in checked_ids and checked_ids["custom_hirist"]["ok"] is False
+    custom_cfg = next(cp for cp in app.state.store.load().custom_portals if cp.portal_id == "custom_hirist")
+    assert custom_cfg.session_saved is False
+
+
+def test_offline_cdp_search_skips_cleanly_without_launching_browser(tmp_path: Path, monkeypatch):
+    store = ConfigStore(data_dir=tmp_path)
+    cfg = store.load()
+    cfg.automation.cdp_url = "http://127.0.0.1:9222"
+    cfg.portals["linkedin"].enabled = True
+    cfg.portals["linkedin"].session_saved = True
+    store.save(cfg)
+
+    monkeypatch.setattr("app.job_searchers.is_cdp_reachable", lambda *_a, **_kw: False)
+
+    def _forbid_playwright(*_a, **_kw):
+        raise AssertionError("search_browser_portal should not run when CDP is offline and cookies are missing")
+
+    monkeypatch.setattr("app.job_searchers.search_browser_portal", _forbid_playwright)
+    profile = ResumeProfile(skills=["Python", "FastAPI"], target_roles=["Backend Developer"])
+    jobs, errors = search_all_sources(
+        ["linkedin"],
+        profile,
+        cfg=cfg,
+        browser_profiles_dir=store.browser_profiles_dir,
+    )
+    assert jobs == []
+    assert any("LinkedIn Jobs" in e for e in errors)

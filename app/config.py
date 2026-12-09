@@ -209,6 +209,6 @@ class ConfigStore:
         # Keep automation.enable_sources synced with enabled portals
         enabled_list = [pid for pid, pcfg in updated.portals.items() if pcfg.enabled]
         enabled_list.extend(cp.portal_id for cp in updated.custom_portals if cp.enabled)
-        if enabled_list:
+        if "portals" in payload or "custom_portals" in payload or enabled_list:
             updated.automation.enable_sources = enabled_list
         return self.save(updated)
