@@ -76,6 +76,10 @@ class FolderSyncPayload(BaseModel):
     auto_sync: bool = True
 
 
+class BulkJobsPayload(BaseModel):
+    job_ids: List[str] = Field(default_factory=list)
+
+
 def create_app(data_dir: Path = DEFAULT_DATA_DIR, start_scheduler: bool = True) -> FastAPI:
     """Create configured FastAPI app instance."""
     store = ConfigStore(data_dir=data_dir)
@@ -254,6 +258,39 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, start_scheduler: bool = True) 
             raise HTTPException(status_code=404, detail="Job not found")
         tracker._write_workbook(remaining)
         return {"ok": True, "count": len(remaining)}
+
+    @app.post("/api/jobs/bulk-dismiss")
+    def bulk_dismiss_jobs(payload: BulkJobsPayload):
+        id_set = {jid for jid in payload.job_ids if jid}
+        tracker = service.get_tracker()
+        records = tracker.load_records()
+        remaining = [r for r in records if r.job_id not in id_set]
+        removed = len(records) - len(remaining)
+        if removed:
+            tracker._write_workbook(remaining)
+        return {"ok": True, "removed": removed, "count": len(remaining)}
+
+    @app.post("/api/jobs/bulk-apply")
+    def bulk_apply_jobs(payload: BulkJobsPayload):
+        import time
+
+        cfg = store.load()
+        delay_s = max(0.0, float(getattr(cfg.automation, "apply_delay_seconds", 4.0) or 0.0))
+        applied_cnt = 0
+        other_cnt = 0
+        processed = 0
+        for idx, jid in enumerate([j for j in payload.job_ids if j]):
+            if idx > 0 and delay_s > 0:
+                time.sleep(min(delay_s, 15.0))
+            res = service.apply_existing_record(jid)
+            if not res:
+                continue
+            processed += 1
+            if res.status == ApplicationStatus.APPLIED.value:
+                applied_cnt += 1
+            else:
+                other_cnt += 1
+        return {"processed": processed, "applied": applied_cnt, "needs_review": other_cnt}
 
     @app.post("/api/jobs/apply-pending")
     def apply_pending_jobs(

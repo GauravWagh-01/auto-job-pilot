@@ -880,15 +880,28 @@
 
         <div class="cat-grid" id="stopped-categories-grid"></div>
 
+        <article class="card" id="stopped-fix-banner" style="display:none; border-color: rgba(245,158,11,0.45); background: rgba(245,158,11,0.06);">
+          <div class="card-header" style="margin-bottom:6px;">
+            <strong id="stopped-fix-title">How to Fix</strong>
+            <button type="button" class="btn-amber btn-sm" id="stopped-fix-action-btn" onclick="runRecommendedFixAction()">Take Recommended Action</button>
+          </div>
+          <div class="muted" id="stopped-fix-hint"></div>
+        </article>
+
         <article class="card">
           <div class="card-header">
             <h3 id="stopped-list-title">All Stopped / Paused Jobs</h3>
-            <input type="text" id="stopped-search" aria-label="Filter stopped jobs" placeholder="Filter by title, company, or reason..." style="max-width:260px;" oninput="renderStoppedTable()" />
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <button type="button" class="btn-primary btn-sm" id="bulk-retry-btn" onclick="retrySelectedJobs()" disabled>⚡ Retry Selected (0)</button>
+              <button type="button" class="btn-secondary btn-sm" id="bulk-dismiss-btn" onclick="dismissSelectedJobs()" style="color:#fca5a5" disabled>🗑 Dismiss Selected (0)</button>
+              <input type="text" id="stopped-search" aria-label="Filter stopped jobs" placeholder="Filter by title, company, or reason..." style="max-width:240px;" oninput="renderStoppedTable()" />
+            </div>
           </div>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
+                  <th scope="col" style="width:34px;"><input type="checkbox" id="stopped-select-all" aria-label="Select all stopped jobs" onchange="toggleAllStopped(this.checked)" /></th>
                   <th scope="col">Job &amp; Company</th>
                   <th scope="col">Category</th>
                   <th scope="col">Exact Stop Reason</th>
@@ -897,7 +910,7 @@
                 </tr>
               </thead>
               <tbody id="stopped-tbody">
-                <tr><td colspan="5" class="muted">No stopped applications.</td></tr>
+                <tr><td colspan="6" class="muted">No stopped applications.</td></tr>
               </tbody>
             </table>
           </div>
@@ -1219,11 +1232,64 @@
       "Portal Busy / Daily Limit": "Shared browser lock was busy or daily limit paused execution.",
       "Email / Browser Setup": "Playwright or Gmail SMTP settings need setup."
     };
+    const CATEGORY_RECOMMENDATIONS = {
+      "CAPTCHA / Security Gate": {
+        fix: "Never bypass security checks automatically. Open a job link manually or solve the check in your CDP/Shared browser, then retry.",
+        btnLabel: "🌐 Open Job Portals",
+        action: () => switchTab("portals")
+      },
+      "Login / Session Expired": {
+        fix: "Your saved browser session expired. Re-authenticate the affected portal via 'Open Tab', 'Shared Tab', or CDP mode.",
+        btnLabel: "🔑 Open Portal Login Tab",
+        action: () => openStoppedPortalLogin()
+      },
+      "Screening Questions / Form Review": {
+        fix: "Fill in your Notice Period, CTC, Work Authorization, or enable Local Ollama QA in Settings, then click Retry.",
+        btnLabel: "⚙ Open Screening Defaults",
+        action: () => switchTab("settings")
+      },
+      "Submit Unconfirmed": {
+        fix: "The modal closed or lagged without a verified Applied badge. Check the posting via 'Open ↗' or retry once.",
+        btnLabel: "⚡ Retry Submit Unconfirmed",
+        action: () => retrySelectedCategory()
+      },
+      "External Company Site": {
+        fix: "This job redirects off-portal. Click 'Open ↗' to submit directly on the company careers page.",
+        btnLabel: "✓ Verify Connected Portals",
+        action: () => switchTab("portals")
+      },
+      "ATS Account Required": {
+        fix: "Workday / ATS portals require creating a candidate account once. Click 'Open ↗' to register & finish, then dismiss.",
+        btnLabel: "🗑 Select & Clean Completed",
+        action: () => selectVisibleStopped()
+      },
+      "Job Closed / No Apply Button": {
+        fix: "The employer closed this listing. Safe to dismiss all closed entries from your queue.",
+        btnLabel: "🗑 Dismiss Closed Jobs",
+        action: () => dismissVisibleStoppedCategory()
+      },
+      "Browser / Network Error": {
+        fix: "Check Playwright/CDP health under Logs & Health or close conflicting Edge windows before retrying.",
+        btnLabel: "🩺 Check System Health",
+        action: () => switchTab("logs")
+      },
+      "Portal Busy / Daily Limit": {
+        fix: "Another search or login browser held the profile lock. Click Retry once the active cycle completes.",
+        btnLabel: "⚡ Retry Now",
+        action: () => retrySelectedCategory()
+      },
+      "Email / Browser Setup": {
+        fix: "Configure your Gmail App Password or Playwright Browser Engine in Settings.",
+        btnLabel: "⚙ Open Setup Settings",
+        action: () => switchTab("settings")
+      }
+    };
 
     let allStatuses = [];
     let jobsCache = [];
     let categoryCountsCache = {};
     let selectedStopCategory = "ALL";
+    let selectedStoppedIds = new Set();
     let portalsCache = [];
     let profilesCache = [];
     let logsCache = [];
@@ -2017,20 +2083,117 @@
 
     function selectStopCategory(cat, goTab = false) {
       selectedStopCategory = cat;
+      selectedStoppedIds.clear();
       renderStopCategories();
       renderStoppedTable();
       if (goTab) switchTab("stopped");
+    }
+
+    function updateBulkButtons() {
+      const n = selectedStoppedIds.size;
+      const rBtn = document.getElementById("bulk-retry-btn");
+      const dBtn = document.getElementById("bulk-dismiss-btn");
+      if (rBtn) { rBtn.textContent = `⚡ Retry Selected (${n})`; rBtn.disabled = n === 0; }
+      if (dBtn) { dBtn.textContent = `🗑 Dismiss Selected (${n})`; dBtn.disabled = n === 0; }
+    }
+
+    function toggleStoppedRow(jobId, checked) {
+      if (checked) selectedStoppedIds.add(jobId);
+      else selectedStoppedIds.delete(jobId);
+      updateBulkButtons();
+    }
+
+    function getFilteredStoppedJobs() {
+      const q = (document.getElementById("stopped-search").value || "").trim().toLowerCase();
+      return jobsCache.filter(j => {
+        if (!j.stop_category || j.stop_category === "Employer Rejected") return false;
+        if (selectedStopCategory !== "ALL" && j.stop_category !== selectedStopCategory) return false;
+        if (q && !(`${j.title} ${j.company} ${j.stop_category} ${j.status_notes || ""}`).toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
+
+    function toggleAllStopped(checked) {
+      selectedStoppedIds.clear();
+      if (checked) {
+        for (const j of getFilteredStoppedJobs()) selectedStoppedIds.add(j.job_id);
+      }
+      renderStoppedTable();
+    }
+
+    function selectVisibleStopped() {
+      toggleAllStopped(true);
+      const sa = document.getElementById("stopped-select-all");
+      if (sa) sa.checked = true;
+    }
+
+    function openStoppedPortalLogin() {
+      const loginJobs = jobsCache.filter(j => j.stop_category === "Login / Session Expired");
+      const targetSrc = loginJobs.length ? (loginJobs[0].source || "").toLowerCase() : "";
+      const portal = portalsCache.find(p => p.kind === "browser" && (targetSrc.includes(p.portal_id) || targetSrc.includes(p.name.toLowerCase())));
+      if (portal && portal.login_url) {
+        openSameBrowser(portal.login_url);
+      } else {
+        switchTab("portals");
+      }
+    }
+
+    async function dismissVisibleStoppedCategory() {
+      const ids = getFilteredStoppedJobs().map(j => j.job_id);
+      if (!ids.length) return toast("No jobs in this category to dismiss.");
+      await api("/api/jobs/bulk-dismiss", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ job_ids: ids }),
+      });
+      selectedStoppedIds.clear();
+      toast(`Dismissed ${ids.length} job(s).`);
+      await refreshAll();
+    }
+
+    function runRecommendedFixAction() {
+      const rec = CATEGORY_RECOMMENDATIONS[selectedStopCategory];
+      if (rec && rec.action) rec.action();
+    }
+
+    async function retrySelectedJobs() {
+      const ids = Array.from(selectedStoppedIds);
+      if (!ids.length) return;
+      toast(`Retrying ${ids.length} selected job(s)...`);
+      const res = await api("/api/jobs/bulk-apply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ job_ids: ids }),
+      });
+      selectedStoppedIds.clear();
+      toast(`Retried ${res.processed}: ${res.applied} applied, ${res.needs_review} still paused.`);
+      await refreshAll();
+    }
+
+    async function dismissSelectedJobs() {
+      const ids = Array.from(selectedStoppedIds);
+      if (!ids.length) return;
+      const res = await api("/api/jobs/bulk-dismiss", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ job_ids: ids }),
+      });
+      selectedStoppedIds.clear();
+      toast(`Dismissed ${res.removed} selected job(s).`);
+      await refreshAll();
     }
 
     function renderStopCategories() {
       const entries = Object.entries(categoryCountsCache).filter(([c]) => c !== "Employer Rejected").sort((a, b) => b[1] - a[1]);
       const ov = document.getElementById("overview-stop-categories");
       const sg = document.getElementById("stopped-categories-grid");
+      const banner = document.getElementById("stopped-fix-banner");
 
       if (!entries.length) {
         const empty = `<div class="muted">No stopped applications detected — everything matched is applied or cleanly processed!</div>`;
         ov.innerHTML = empty;
         sg.innerHTML = empty;
+        if (banner) banner.style.display = "none";
         return;
       }
 
@@ -2054,19 +2217,23 @@
         </div>
       `).join("");
 
+      const rec = CATEGORY_RECOMMENDATIONS[selectedStopCategory];
+      if (banner && selectedStopCategory !== "ALL" && rec) {
+        banner.style.display = "block";
+        document.getElementById("stopped-fix-title").textContent = `How to Fix: ${selectedStopCategory}`;
+        document.getElementById("stopped-fix-hint").textContent = rec.fix;
+        document.getElementById("stopped-fix-action-btn").textContent = rec.btnLabel;
+      } else if (banner) {
+        banner.style.display = "none";
+      }
+
       document.getElementById("retry-selected-cat-btn").textContent = selectedStopCategory === "ALL"
         ? "⚡ Retry All Pending"
         : `⚡ Retry '${selectedStopCategory}'`;
     }
 
     function renderStoppedTable() {
-      const q = (document.getElementById("stopped-search").value || "").trim().toLowerCase();
-      const stopped = jobsCache.filter(j => {
-        if (!j.stop_category || j.stop_category === "Employer Rejected") return false;
-        if (selectedStopCategory !== "ALL" && j.stop_category !== selectedStopCategory) return false;
-        if (q && !(`${j.title} ${j.company} ${j.stop_category} ${j.status_notes || ""}`).toLowerCase().includes(q)) return false;
-        return true;
-      });
+      const stopped = getFilteredStoppedJobs();
 
       document.getElementById("stopped-list-title").textContent = selectedStopCategory === "ALL"
         ? `All Stopped / Paused Jobs (${stopped.length})`
@@ -2074,12 +2241,14 @@
 
       const tbody = document.getElementById("stopped-tbody");
       if (!stopped.length) {
-        tbody.innerHTML = `<tr><td colspan="5" class="muted">No stopped applications in this category.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="muted">No stopped applications in this category.</td></tr>`;
+        updateBulkButtons();
         return;
       }
 
       tbody.innerHTML = stopped.map(j => `
         <tr>
+          <td><input type="checkbox" aria-label="Select ${esc(j.title)}" ${selectedStoppedIds.has(j.job_id) ? "checked" : ""} onchange="toggleStoppedRow('${j.job_id}', this.checked)" /></td>
           <td>
             <strong>${esc(j.title)}</strong><br/>
             <span class="muted">${esc(j.company)}</span>
@@ -2097,6 +2266,7 @@
           </td>
         </tr>
       `).join("");
+      updateBulkButtons();
     }
 
     async function retrySelectedCategory() {

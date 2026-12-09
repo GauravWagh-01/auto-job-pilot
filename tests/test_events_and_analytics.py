@@ -4,7 +4,7 @@ from pathlib import Path
 
 from starlette.requests import Request
 
-from app.main import create_app
+from app.main import BulkJobsPayload, create_app
 from app.models import ApplicationRecord, ApplicationStatus
 
 
@@ -142,4 +142,70 @@ def test_analytics_endpoint_funnel_and_conversions(tmp_path: Path):
     by_profile = {p["profile"]: p for p in res["by_profile"]}
     assert by_profile["Java Resume"]["offers"] == 1
     assert by_profile["Java Resume"]["interview_rate_pct"] == 100.0
+
+
+def test_bulk_stopped_retry_and_dismiss(tmp_path: Path, monkeypatch):
+    app = create_app(data_dir=tmp_path, start_scheduler=False)
+    tracker = app.state.service.get_tracker()
+    now = datetime.now(timezone.utc)
+    tracker.upsert_records(
+        [
+            ApplicationRecord(
+                job_id="b1",
+                title="Role 1",
+                company="C1",
+                source="LinkedIn Jobs",
+                match_score=90.0,
+                applied_at=now,
+                apply_method="Closed",
+                expected_result_date="2026-12-16",
+                status=ApplicationStatus.STOPPED_CLOSED.value,
+                status_channel="Manual",
+                last_checked_at=now,
+                job_url="https://example.com/1",
+            ),
+            ApplicationRecord(
+                job_id="b2",
+                title="Role 2",
+                company="C2",
+                source="LinkedIn Jobs",
+                match_score=88.0,
+                applied_at=now,
+                apply_method="Form",
+                expected_result_date="2026-12-16",
+                status=ApplicationStatus.ACTION_NEEDED_FORM.value,
+                status_channel="Manual",
+                last_checked_at=now,
+                job_url="https://example.com/2",
+            ),
+        ]
+    )
+
+    route_map = {r.path: r.endpoint for r in app.routes if hasattr(r, "endpoint")}
+    monkeypatch.setattr(
+        app.state.service,
+        "apply_existing_record",
+        lambda jid: ApplicationRecord(
+            job_id=jid,
+            title="Role 2",
+            company="C2",
+            source="LinkedIn Jobs",
+            match_score=88.0,
+            applied_at=now,
+            apply_method="Auto-Apply",
+            expected_result_date="2026-12-16",
+            status=ApplicationStatus.APPLIED.value,
+            status_channel="Portal",
+            last_checked_at=now,
+            job_url="https://example.com/2",
+        ),
+    )
+    retried = route_map["/api/jobs/bulk-apply"](BulkJobsPayload(job_ids=["b2"]))
+    assert retried["processed"] == 1
+    assert retried["applied"] == 1
+
+    dismissed = route_map["/api/jobs/bulk-dismiss"](BulkJobsPayload(job_ids=["b1"]))
+    assert dismissed["ok"] is True
+    assert dismissed["removed"] == 1
+    assert dismissed["count"] == 1
 
