@@ -16,6 +16,7 @@ from typing import Optional
 
 from app.config import AppConfig
 from app.models import ApplicationRecord, ApplicationStatus, MatchResult, ResumeProfile, classify_stop_category
+from app.portals.ats_connectors import apply_on_ats_connector, detect_ats_connector
 from app.portals.browser_portal import (
     apply_on_browser_portal,
     has_saved_session,
@@ -347,6 +348,25 @@ def apply_to_job(
                 else f"Manual {spec.name} Action Required"
             )
             return _record(method, status, channel, notes)
+
+    # Path B2: Dedicated ATS Connectors (Greenhouse, Lever, Workday, Ashby) before generic form fill
+    ats_url = match.job.apply_url or match.job.url
+    ats_spec = detect_ats_connector(ats_url)
+    if ats_spec and (cfg.automation.enable_browser_apply or force_apply):
+        status, method, notes = apply_on_ats_connector(
+            ats_spec,
+            match.job,
+            cfg,
+            profile,
+            browser_profiles_dir=browser_profiles_dir,
+            resume_override=resume_path,
+        )
+        channel = (
+            "Email Reply (IMAP Auto-Tracked)"
+            if status == ApplicationStatus.APPLIED
+            else f"Manual {ats_spec.name} Action Required"
+        )
+        return _record(method, status, channel, notes)
 
     # Path C: Generic Browser Form Auto-Apply (when enabled or explicitly clicked)
     if (cfg.automation.enable_browser_apply or force_apply) and (match.job.apply_url or match.job.url):

@@ -19,6 +19,7 @@ class ApplicationStatus(str, Enum):
     ACTION_NEEDED_CAPTCHA = "Action Needed (CAPTCHA/Login)"
     ACTION_NEEDED_FORM = "Action Needed (Form Review)"
     ACTION_NEEDED_EXTERNAL = "Stopped (External Company Site)"
+    STOPPED_ATS_ACCOUNT = "Stopped (ATS Account Required)"
     ACTION_NEEDED_SETUP = "Action Needed (Email/Browser Setup)"
     STOPPED_CLOSED = "Stopped (Job Closed / No Apply)"
     STOPPED_BROWSER_ERROR = "Stopped (Browser / Network Error)"
@@ -48,7 +49,11 @@ def classify_stop_category(status: str, notes: str = "", method: str = "") -> st
         return "Matched (Awaiting Apply)"
     if s == ApplicationStatus.ACTION_NEEDED_CAPTCHA.value:
         return "Login / Session Expired" if any(k in n for k in ("login", "sign in", "session")) else "CAPTCHA / Security Gate"
+    if s == ApplicationStatus.STOPPED_ATS_ACCOUNT.value:
+        return "ATS Account Required"
     if s == ApplicationStatus.ACTION_NEEDED_EXTERNAL.value:
+        if any(k in n for k in ("ats account", "create account", "signup", "sign up")):
+            return "ATS Account Required"
         return "External Company Site"
     if s == ApplicationStatus.STOPPED_CLOSED.value:
         return "Job Closed / No Apply Button"

@@ -1306,6 +1306,31 @@ def run_smart_multi_step_apply(
                         f"{portal_name} External Site Login",
                         f"Redirected to external ATS ({page.url}) requiring account sign-in.",
                     )
+                # Hand off to dedicated ATS connector if redirected to Greenhouse/Lever/Workday/Ashby
+                try:
+                    from app.portals.ats_connectors import apply_with_ats_page, detect_ats_connector
+
+                    ats_spec = detect_ats_connector(page.url)
+                    if ats_spec:
+                        return apply_with_ats_page(
+                            page=page,
+                            spec=ats_spec,
+                            job=JobListing(
+                                job_id="ext",
+                                title="",
+                                company="",
+                                source=portal_name,
+                                url=target_url,
+                                apply_url=page.url,
+                            ),
+                            cfg=cfg,
+                            profile=profile,
+                            resume_path=resume_path,
+                            step_ms=step_ms,
+                            cleanup_fn=cleanup_fn,
+                        )
+                except Exception:
+                    pass
                 spec_proxy_id = "external"
             else:
                 _done()

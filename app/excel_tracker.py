@@ -51,6 +51,7 @@ STATUS_FILLS = {
     "Action Needed (CAPTCHA/Login)": PatternFill("solid", fgColor="FFEDD5"),
     "Action Needed (Form Review)": PatternFill("solid", fgColor="FFEDD5"),
     "Stopped (External Company Site)": PatternFill("solid", fgColor="FDE68A"),
+    "Stopped (ATS Account Required)": PatternFill("solid", fgColor="FED7AA"),
     "Action Needed (Email/Browser Setup)": PatternFill("solid", fgColor="FEF9C3"),
     "Stopped (Job Closed / No Apply)": PatternFill("solid", fgColor="E5E7EB"),
     "Stopped (Browser / Network Error)": PatternFill("solid", fgColor="FECACA"),
