@@ -286,6 +286,14 @@ def apply_to_job(
     prof_label = profile_name or "Default"
 
     def _record(method: str, status: ApplicationStatus, channel: str, notes: str) -> ApplicationRecord:
+        submitted_statuses = {
+            ApplicationStatus.APPLIED,
+            ApplicationStatus.EMAIL_CONFIRMED,
+            ApplicationStatus.ASSESSMENT,
+            ApplicationStatus.INTERVIEW,
+            ApplicationStatus.OFFER,
+            ApplicationStatus.FOLLOW_UP_DUE,
+        }
         return ApplicationRecord(
             job_id=match.job.job_id,
             title=match.job.title,
@@ -295,7 +303,7 @@ def apply_to_job(
             matched_skills=match.matched_skills,
             applied_at=now,
             apply_method=method,
-            expected_result_date=expected_dt,
+            expected_result_date=expected_dt if status in submitted_statuses else "",
             status=status.value,
             status_channel=channel,
             last_checked_at=now,

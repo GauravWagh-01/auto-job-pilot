@@ -315,7 +315,9 @@ class JobPilotService:
                 {"job_id": rec.job_id, "title": rec.title, "company": rec.company, "step": step, "detail": detail},
             ),
         )
-        tracker.upsert_records([updated])
+        warn = tracker.upsert_records([updated])
+        if warn:
+            self._log(f"Excel warning: {warn}")
         self._log(f"Single-job apply '{updated.title}': {updated.status}")
         self.emit_event(
             "job_status",

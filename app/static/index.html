@@ -983,26 +983,55 @@
               <div class="muted" id="excel-path-label">Saved automatically to job_applications.xlsx</div>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-              <input type="text" id="job-search" aria-label="Search tracked applications" placeholder="Search title, company, notes..." style="width:200px;" oninput="renderJobsTable()" />
-              <select id="status-filter" aria-label="Filter by status" style="width:190px;" onchange="renderJobsTable()">
-                <option value="ALL">All Statuses</option>
-              </select>
-              <select id="category-filter" aria-label="Filter by stop category" style="width:190px;" onchange="renderJobsTable()">
-                <option value="ALL">All Stop Categories</option>
-              </select>
               <button type="button" class="btn-primary btn-sm" onclick="applyPendingJobs()">⚡ Apply Pending</button>
+              <button type="button" class="btn-secondary btn-sm" onclick="syncExcelNow()">🔄 Sync Excel</button>
               <button type="button" class="btn-green btn-sm" onclick="openExcelLocal()">📂 Open Excel</button>
+              <a class="btn btn-secondary btn-sm" href="/api/excel/download" download>⬇ .xlsx</a>
+              <button type="button" class="btn-secondary btn-sm" onclick="exportTrackerCsv()">⬇ CSV</button>
             </div>
+          </div>
+
+          <div id="excel-sync-banner" class="muted" style="margin-bottom:10px; padding:8px 12px; border:1px solid var(--border); border-radius:10px;">
+            Checking Excel workbook sync status...
+          </div>
+
+          <div class="filter-bar" style="margin-bottom:10px;">
+            <input type="text" id="job-search" aria-label="Search tracked applications" placeholder="Search title, company, skills, notes..." style="width:210px;" oninput="renderJobsTable()" />
+            <select id="status-filter" aria-label="Filter by status" style="width:185px;" onchange="renderJobsTable()">
+              <option value="ALL">All Statuses</option>
+            </select>
+            <select id="category-filter" aria-label="Filter by stop category" style="width:185px;" onchange="renderJobsTable()">
+              <option value="ALL">All Stop Categories</option>
+            </select>
+            <select id="source-filter" aria-label="Filter by source" style="width:155px;" onchange="renderJobsTable()">
+              <option value="ALL">All Sources</option>
+            </select>
+            <select id="profile-filter" aria-label="Filter by profile" style="width:155px;" onchange="renderJobsTable()">
+              <option value="ALL">All Profiles</option>
+            </select>
+            <select id="tracker-sort" aria-label="Sort applications" style="width:165px;" onchange="renderJobsTable()">
+              <option value="newest">Sort: Newest Applied</option>
+              <option value="score_desc">Sort: Highest Match</option>
+              <option value="expected_asc">Sort: Expected Result</option>
+              <option value="company_asc">Sort: Company A–Z</option>
+            </select>
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+            <span class="muted" id="tracker-visible-count">Showing 0 records</span>
+            <button type="button" class="btn-primary btn-sm" id="tracker-bulk-retry-btn" onclick="bulkRetryTracker()" disabled>⚡ Retry Selected (0)</button>
+            <button type="button" class="btn-secondary btn-sm" id="tracker-bulk-dismiss-btn" style="color:#fca5a5" onclick="bulkDismissTracker()" disabled>🗑 Dismiss Selected (0)</button>
           </div>
 
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
+                  <th scope="col" style="width:32px;"><input type="checkbox" id="tracker-select-all" aria-label="Select all visible rows" onchange="toggleAllTracker(this.checked)" /></th>
                   <th scope="col">Job Title &amp; Company</th>
                   <th scope="col">Source &amp; Profile</th>
                   <th scope="col">Match</th>
-                  <th scope="col">Applied Date</th>
+                  <th scope="col">Applied Date (Local)</th>
                   <th scope="col">Expected Result</th>
                   <th scope="col">Stop Category / Channel</th>
                   <th scope="col">Status</th>
@@ -1010,7 +1039,7 @@
                 </tr>
               </thead>
               <tbody id="jobs-tbody">
-                <tr><td colspan="8" class="muted">No applications tracked yet.</td></tr>
+                <tr><td colspan="9" class="muted">No applications tracked yet.</td></tr>
               </tbody>
             </table>
           </div>
@@ -1256,6 +1285,35 @@
     </div>
   </div>
 
+  <!-- Edit Tracked Job Modal -->
+  <div class="modal-backdrop" id="job-edit-modal" role="dialog" aria-modal="true" aria-labelledby="job-edit-title">
+    <div class="modal">
+      <div class="card-header">
+        <h3 id="job-edit-title">Edit Tracked Application</h3>
+        <button type="button" class="btn-secondary btn-sm" aria-label="Close edit job modal" onclick="closeModal('job-edit-modal')">✕</button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <div class="muted" id="je-job-sub"></div>
+        <div>
+          <label class="field-label" for="je-status">Status</label>
+          <select id="je-status"></select>
+        </div>
+        <div>
+          <label class="field-label" for="je-expected">Expected Result Date (YYYY-MM-DD, blank if N/A)</label>
+          <input type="text" id="je-expected" placeholder="2026-12-16" />
+        </div>
+        <div>
+          <label class="field-label" for="je-notes">Status Details / Notes</label>
+          <textarea id="je-notes" style="min-height:95px;" placeholder="Interview date, recruiter contact, screening notes..."></textarea>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+        <button type="button" class="btn-secondary" onclick="closeModal('job-edit-modal')">Cancel</button>
+        <button type="button" class="btn-primary" onclick="saveJobEdit()">Save to Excel</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>
@@ -1347,6 +1405,9 @@
     let categoryCountsCache = {};
     let selectedStopCategory = "ALL";
     let selectedStoppedIds = new Set();
+    let selectedTrackerIds = new Set();
+    let trackerSyncCache = null;
+    let editingJobId = null;
     let portalsCache = [];
     let profilesCache = [];
     let logsCache = [];
@@ -2215,6 +2276,7 @@
       }
 
       jobsCache = data.items || [];
+      trackerSyncCache = data.tracker_sync || null;
       categoryCountsCache = data.categories || {};
       const catNames = Object.keys(categoryCountsCache).sort();
       const catSelect = document.getElementById("category-filter");
@@ -2222,6 +2284,23 @@
       catSelect.innerHTML = `<option value="ALL">All Stop Categories</option>` +
         catNames.map(c => `<option value="${esc(c)}">${esc(c)} (${categoryCountsCache[c]})</option>`).join("");
       catSelect.value = catNames.includes(prevCat) ? prevCat : "ALL";
+
+      const srcSelect = document.getElementById("source-filter");
+      if (srcSelect) {
+        const prevSrc = srcSelect.value || "ALL";
+        const sources = Array.from(new Set(jobsCache.map(j => j.source).filter(Boolean))).sort();
+        srcSelect.innerHTML = `<option value="ALL">All Sources</option>` +
+          sources.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
+        srcSelect.value = sources.includes(prevSrc) ? prevSrc : "ALL";
+      }
+      const profSelect = document.getElementById("profile-filter");
+      if (profSelect) {
+        const prevProf = profSelect.value || "ALL";
+        const profs = Array.from(new Set(jobsCache.map(j => j.profile_name).filter(Boolean))).sort();
+        profSelect.innerHTML = `<option value="ALL">All Profiles</option>` +
+          profs.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
+        profSelect.value = profs.includes(prevProf) ? prevProf : "ALL";
+      }
 
       const stoppedJobs = jobsCache.filter(x => !!x.stop_category && x.stop_category !== "Employer Rejected");
       document.getElementById("nav-jobs-count").textContent = jobsCache.length;
@@ -2246,6 +2325,7 @@
 
       renderStopCategories();
       renderStoppedTable();
+      renderTrackerSyncBanner();
       renderJobsTable();
     }
 
@@ -2444,29 +2524,133 @@
       await refreshAll();
     }
 
-    function renderJobsTable() {
+    function formatLocalDateTime(isoStr) {
+      if (!isoStr) return "—";
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return esc(String(isoStr).slice(0, 16).replace("T", " "));
+      return d.toLocaleString([], { month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+    }
+
+    function renderTrackerSyncBanner() {
+      const el = document.getElementById("excel-sync-banner");
+      if (!el) return;
+      const sync = trackerSyncCache;
+      if (!sync) {
+        el.style.borderColor = "var(--border)";
+        el.textContent = "Excel workbook ready.";
+        return;
+      }
+      if (sync.last_warning || sync.backup_exists || sync.cache_newer) {
+        el.style.borderColor = "rgba(245, 158, 11, 0.45)";
+        el.style.color = "var(--amber)";
+        const msg = sync.last_warning || (sync.backup_exists
+          ? "Backup job_applications_latest.xlsx exists (main file may have been locked in Excel). Close Excel and click '🔄 Sync Excel' to reconcile."
+          : "Pending updates in JSON cache — click '🔄 Sync Excel' to update job_applications.xlsx.");
+        el.textContent = "⚠ " + msg;
+      } else {
+        el.style.borderColor = "rgba(34, 197, 94, 0.35)";
+        el.style.color = "var(--green)";
+        const when = sync.last_synced_at ? ` · Last synced ${formatLocalDateTime(sync.last_synced_at)}` : "";
+        el.textContent = `✓ Synced (${sync.total_records || 0} records in job_applications.xlsx${when})`;
+      }
+    }
+
+    function getFilteredTrackerJobs() {
       const q = (document.getElementById("job-search").value || "").trim().toLowerCase();
       const st = document.getElementById("status-filter").value;
       const cat = document.getElementById("category-filter").value;
+      const src = (document.getElementById("source-filter") || {}).value || "ALL";
+      const prof = (document.getElementById("profile-filter") || {}).value || "ALL";
+      const sortMode = (document.getElementById("tracker-sort") || {}).value || "newest";
 
       const filtered = jobsCache.filter(j => {
         if (st && st !== "ALL" && j.status !== st) return false;
         if (cat && cat !== "ALL" && (j.stop_category || "") !== cat) return false;
-        if (q && !(`${j.title} ${j.company} ${j.source} ${j.stop_category || ""} ${j.status_notes || ""}`).toLowerCase().includes(q)) return false;
+        if (src && src !== "ALL" && j.source !== src) return false;
+        if (prof && prof !== "ALL" && (j.profile_name || "") !== prof) return false;
+        const hay = `${j.title} ${j.company} ${j.source} ${j.stop_category || ""} ${j.status_notes || ""} ${(j.matched_skills || []).join(" ")} ${j.profile_name || ""}`.toLowerCase();
+        if (q && !hay.includes(q)) return false;
         return true;
       });
 
+      filtered.sort((a, b) => {
+        if (sortMode === "score_desc") return Number(b.match_score || 0) - Number(a.match_score || 0);
+        if (sortMode === "company_asc") return String(a.company || "").localeCompare(String(b.company || ""));
+        if (sortMode === "expected_asc") return String(a.expected_result_date || "9999-99-99").localeCompare(String(b.expected_result_date || "9999-99-99"));
+        return new Date(b.applied_at || 0).getTime() - new Date(a.applied_at || 0).getTime();
+      });
+      return filtered;
+    }
+
+    function updateTrackerBulkButtons() {
+      const n = selectedTrackerIds.size;
+      const rBtn = document.getElementById("tracker-bulk-retry-btn");
+      const dBtn = document.getElementById("tracker-bulk-dismiss-btn");
+      if (rBtn) { rBtn.textContent = `⚡ Retry Selected (${n})`; rBtn.disabled = n === 0; }
+      if (dBtn) { dBtn.textContent = `🗑 Dismiss Selected (${n})`; dBtn.disabled = n === 0; }
+    }
+
+    function toggleTrackerRow(jobId, checked) {
+      if (checked) selectedTrackerIds.add(jobId);
+      else selectedTrackerIds.delete(jobId);
+      updateTrackerBulkButtons();
+    }
+
+    function toggleAllTracker(checked) {
+      selectedTrackerIds.clear();
+      if (checked) {
+        for (const j of getFilteredTrackerJobs()) selectedTrackerIds.add(j.job_id);
+      }
+      renderJobsTable();
+    }
+
+    async function bulkRetryTracker() {
+      const ids = Array.from(selectedTrackerIds);
+      if (!ids.length) return;
+      toast(`Retrying ${ids.length} selected job(s)...`);
+      const res = await api("/api/jobs/bulk-apply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ job_ids: ids }),
+      });
+      selectedTrackerIds.clear();
+      toast(`Processed ${res.processed}: ${res.applied} applied, ${res.needs_review} paused.`);
+      await refreshAll();
+    }
+
+    async function bulkDismissTracker() {
+      const ids = Array.from(selectedTrackerIds);
+      if (!ids.length) return;
+      const res = await api("/api/jobs/bulk-dismiss", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ job_ids: ids }),
+      });
+      selectedTrackerIds.clear();
+      toast(res.excel_warning ? `Dismissed ${res.removed}. ${res.excel_warning}` : `Dismissed ${res.removed} job(s) from Excel.`);
+      await refreshAll();
+    }
+
+    function renderJobsTable() {
+      const filtered = getFilteredTrackerJobs();
+      const countEl = document.getElementById("tracker-visible-count");
+      if (countEl) countEl.textContent = `Showing ${filtered.length} of ${jobsCache.length} record(s)`;
+
       const tbody = document.getElementById("jobs-tbody");
       if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="8">${emptyStateHtml("No Matching Job Records", "Try clearing filters or run a job search cycle.", "▶ Run Search & Apply", "runNow()")}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9">${emptyStateHtml("No Matching Job Records", "Try clearing filters or run a job search cycle.", "▶ Run Search & Apply", "runNow()")}</td></tr>`;
+        updateTrackerBulkButtons();
         return;
       }
 
       tbody.innerHTML = filtered.map(j => {
-        const dt = (j.applied_at || "").slice(0, 16).replace("T", " ");
+        const dt = formatLocalDateTime(j.applied_at);
+        const exp = j.expected_result_date ? esc(j.expected_result_date) : "<span class='muted'>—</span>";
         const opts = allStatuses.map(s => `<option value="${s}" ${s === j.status ? "selected" : ""}>${s}</option>`).join("");
+        const skillsTitle = (j.matched_skills || []).length ? `Matched skills: ${(j.matched_skills || []).join(", ")}` : "";
         return `
           <tr>
+            <td><input type="checkbox" aria-label="Select ${esc(j.title)}" ${selectedTrackerIds.has(j.job_id) ? "checked" : ""} onchange="toggleTrackerRow('${j.job_id}', this.checked)" /></td>
             <td>
               <strong>${esc(j.title)}</strong><br/>
               <span class="muted">${esc(j.company)}</span>
@@ -2477,9 +2661,9 @@
               ${j.profile_name ? `<br/><span class="pill">${esc(j.profile_name)}</span>` : ""}
               ${j.resume_used ? `<div class="muted" style="font-size:11.5px;">📄 ${esc(j.resume_used)}</div>` : ""}
             </td>
-            <td><strong>${j.match_score}%</strong></td>
+            <td title="${esc(skillsTitle)}"><strong>${Number(j.match_score || 0).toFixed(0)}%</strong></td>
             <td>${dt}</td>
-            <td>${esc(j.expected_result_date)}</td>
+            <td>${exp}</td>
             <td>
               ${j.stop_category ? `<span class="badge b-warn">${esc(j.stop_category)}</span><br/>` : ""}
               <span class="muted">${esc(j.status_channel)}</span>
@@ -2487,26 +2671,59 @@
             <td><select aria-label="Status for ${esc(j.title)}" onchange="updateStatus('${j.job_id}', this.value)">${opts}</select></td>
             <td style="white-space:nowrap;">
               <button type="button" class="btn-primary btn-sm" onclick="applySingleJob('${j.job_id}')">⚡ Apply</button>
+              <button type="button" class="btn-secondary btn-sm" onclick="openEditJobModal('${j.job_id}')">✎ Notes</button>
               <a class="btn btn-secondary btn-sm" href="${esc(j.apply_url || j.job_url)}" target="_blank" rel="noopener">Open ↗</a>
+              <button type="button" class="btn-secondary btn-sm" style="color:#fca5a5" aria-label="Remove ${esc(j.title)}" onclick="deleteJob('${j.job_id}')">✕</button>
             </td>
           </tr>
         `;
       }).join("");
+      updateTrackerBulkButtons();
+    }
+
+    function openEditJobModal(jobId) {
+      const j = jobsCache.find(x => x.job_id === jobId);
+      if (!j) return;
+      editingJobId = jobId;
+      document.getElementById("je-job-sub").textContent = `${j.title} — ${j.company} (${j.source})`;
+      const stSel = document.getElementById("je-status");
+      stSel.innerHTML = allStatuses.map(s => `<option value="${s}" ${s === j.status ? "selected" : ""}>${s}</option>`).join("");
+      document.getElementById("je-expected").value = j.expected_result_date || "";
+      document.getElementById("je-notes").value = j.status_notes || "";
+      document.getElementById("job-edit-modal").classList.add("open");
+    }
+
+    async function saveJobEdit() {
+      if (!editingJobId) return;
+      const status = document.getElementById("je-status").value;
+      const expected_result_date = document.getElementById("je-expected").value.trim();
+      const notes = document.getElementById("je-notes").value.trim();
+      const res = await api(`/api/jobs/${editingJobId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status, notes, expected_result_date }),
+      });
+      closeModal("job-edit-modal");
+      editingJobId = null;
+      toast(res.excel_warning ? `Saved, warning: ${res.excel_warning}` : "Updated application & synced to Excel!");
+      await refreshAll();
     }
 
     async function updateStatus(jobId, status) {
-      await api(`/api/jobs/${jobId}`, {
+      const res = await api(`/api/jobs/${jobId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
       });
-      toast("Status saved to Excel!");
+      toast(res.excel_warning ? `Status saved in cache (${res.excel_warning})` : "Status saved to Excel!");
       await refreshAll();
     }
 
     async function deleteJob(jobId) {
-      await api(`/api/jobs/${jobId}/dismiss`, { method: "POST" });
-      toast("Job removed from queue.");
+      const res = await api(`/api/jobs/${jobId}/dismiss`, { method: "POST" });
+      selectedTrackerIds.delete(jobId);
+      selectedStoppedIds.delete(jobId);
+      toast(res.excel_warning ? `Removed. ${res.excel_warning}` : "Job removed from Excel tracker.");
       await refreshAll();
     }
 
@@ -2518,15 +2735,53 @@
     }
 
     async function applyPendingJobs() {
+      const st = (document.getElementById("status-filter") || {}).value || "ALL";
+      const cat = (document.getElementById("category-filter") || {}).value || "ALL";
+      const params = new URLSearchParams();
+      if (st && st !== "ALL") params.set("status", st);
+      if (cat && cat !== "ALL") params.set("category", cat);
+      const qs = params.toString() ? `?${params.toString()}` : "";
       toast("Applying to pending jobs (up to 10)...");
-      const res = await api("/api/jobs/apply-pending", { method: "POST" });
+      const res = await api(`/api/jobs/apply-pending${qs}`, { method: "POST" });
       toast(`Processed ${res.processed}: ${res.applied} applied, ${res.needs_review} stopped/paused.`);
       await refreshAll();
     }
 
+    async function syncExcelNow() {
+      const res = await api("/api/excel/sync", { method: "POST" });
+      toast(res.message || (res.ok ? "Excel workbook synced!" : "Excel sync warning."));
+      await loadJobs();
+      await loadCapabilities();
+    }
+
     async function openExcelLocal() {
       const res = await api("/api/excel/open", { method: "POST" });
-      toast(res.ok ? "Opening job_applications.xlsx in Excel!" : (res.message || "Excel file ready for download."));
+      toast(res.message || (res.ok ? "Opening job_applications.xlsx in Excel!" : "Excel file ready for download."));
+      await loadJobs();
+    }
+
+    function exportTrackerCsv() {
+      const rows = getFilteredTrackerJobs();
+      if (!rows.length) return toast("No rows to export.");
+      const cols = ["job_id", "title", "company", "source", "match_score", "applied_at", "expected_result_date", "status", "stop_category", "profile_name", "resume_used", "apply_url", "status_notes"];
+      const csvCell = (v) => {
+        let s = String(v ?? "");
+        if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+        return `"${s.replace(/"/g, '""')}"`;
+      };
+      const lines = [cols.join(",")].concat(
+        rows.map(r => cols.map(c => csvCell(c === "apply_url" ? (r.apply_url || r.job_url) : r[c])).join(","))
+      );
+      const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "job_applications_filtered.csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast(`Exported ${rows.length} row(s) to CSV.`);
     }
 
     async function runNow() {

@@ -42,7 +42,8 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 class StatusUpdatePayload(BaseModel):
     status: str
-    notes: str = ""
+    notes: Optional[str] = None
+    expected_result_date: Optional[str] = None
 
 
 class CustomPortalPayload(BaseModel):
@@ -240,37 +241,55 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, start_scheduler: bool = True) 
             "total_count": len(all_records),
             "statuses": [s.value for s in ApplicationStatus],
             "categories": categories,
+            "tracker_sync": tracker.get_sync_status(),
             "items": [r.model_dump(mode="json") for r in records],
         }
 
     @app.patch("/api/jobs/{job_id}")
     def patch_job_status(job_id: str, payload: StatusUpdatePayload):
-        tracker = service.get_tracker()
-        updated = tracker.update_status(job_id, payload.status, payload.notes)
+        cfg = store.load()
+        tracker = service.get_tracker(cfg)
+        updated = tracker.update_status(
+            job_id,
+            payload.status,
+            notes=payload.notes,
+            expected_result_date=payload.expected_result_date,
+            expected_result_days=cfg.automation.expected_result_days,
+        )
         if not updated:
             raise HTTPException(status_code=404, detail="Job not found in tracker")
-        return updated.model_dump(mode="json")
+        service.emit_event(
+            "job_status",
+            {
+                "job_id": updated.job_id,
+                "title": updated.title,
+                "company": updated.company,
+                "source": updated.source,
+                "status": updated.status,
+                "stop_category": updated.stop_category,
+                "apply_method": updated.apply_method,
+            },
+        )
+        data = updated.model_dump(mode="json")
+        data["excel_warning"] = tracker.last_warning
+        return data
 
     @app.post("/api/jobs/{job_id}/dismiss")
     def dismiss_job(job_id: str):
         tracker = service.get_tracker()
-        records = tracker.load_records()
-        remaining = [r for r in records if r.job_id != job_id]
-        if len(remaining) == len(records):
+        removed, remaining_count, warn = tracker.delete_records([job_id])
+        if removed == 0:
             raise HTTPException(status_code=404, detail="Job not found")
-        tracker._write_workbook(remaining)
-        return {"ok": True, "count": len(remaining)}
+        service.emit_event("job_status", {"job_id": job_id, "status": "Dismissed"})
+        return {"ok": True, "count": remaining_count, "excel_warning": warn}
 
     @app.post("/api/jobs/bulk-dismiss")
     def bulk_dismiss_jobs(payload: BulkJobsPayload):
-        id_set = {jid for jid in payload.job_ids if jid}
         tracker = service.get_tracker()
-        records = tracker.load_records()
-        remaining = [r for r in records if r.job_id not in id_set]
-        removed = len(records) - len(remaining)
+        removed, remaining_count, warn = tracker.delete_records(payload.job_ids)
         if removed:
-            tracker._write_workbook(remaining)
-        return {"ok": True, "removed": removed, "count": len(remaining)}
+            service.emit_event("job_status", {"job_id": "", "status": "Bulk Dismissed"})
+        return {"ok": True, "removed": removed, "count": remaining_count, "excel_warning": warn}
 
     @app.post("/api/jobs/bulk-apply")
     def bulk_apply_jobs(payload: BulkJobsPayload):
@@ -331,23 +350,45 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, start_scheduler: bool = True) 
     @app.get("/api/excel/download")
     def download_excel():
         tracker = service.get_tracker()
-        if not tracker.excel_path.exists():
+        if not tracker.excel_path.exists() and not tracker.backup_path.exists():
             tracker._write_workbook([])
+        dl_path, _used_backup, _warn = tracker.get_download_path()
         return FileResponse(
-            path=str(tracker.excel_path),
+            path=str(dl_path),
             filename=tracker.excel_path.name,
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         )
 
+    @app.post("/api/excel/sync")
+    def sync_excel():
+        tracker = service.get_tracker()
+        warn = tracker.sync_workbook()
+        sync_info = tracker.get_sync_status()
+        if warn:
+            service._log(f"Excel sync warning: {warn}")
+        return {
+            "ok": warn is None,
+            "warning": warn,
+            "message": warn or f"Synced {sync_info['total_records']} records into {tracker.excel_path.name}.",
+            "tracker_sync": sync_info,
+        }
+
     @app.post("/api/excel/open")
     def open_excel_locally():
         tracker = service.get_tracker()
-        if not tracker.excel_path.exists():
+        if not tracker.excel_path.exists() and not tracker.backup_path.exists():
             tracker._write_workbook([])
+        warn = tracker.sync_workbook()
+        target = tracker.backup_path if (warn and tracker.backup_path.exists()) else tracker.excel_path
         if hasattr(os, "startfile"):
-            os.startfile(str(tracker.excel_path))
-            return {"ok": True, "path": str(tracker.excel_path)}
-        return {"ok": False, "path": str(tracker.excel_path), "message": "Download Excel using the Download button."}
+            os.startfile(str(target))
+            return {
+                "ok": True,
+                "path": str(target),
+                "warning": warn,
+                "message": warn or f"Opening {target.name} in Excel!",
+            }
+        return {"ok": False, "path": str(target), "warning": warn, "message": "Download Excel using the Download button."}
 
     def _serialize_portals() -> list[dict]:
         cfg = store.load()

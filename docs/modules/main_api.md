@@ -21,11 +21,11 @@ FastAPI application factory (`create_app`), REST API endpoints, static dashboard
 | `GET /api/analytics` | Cumulative conversion funnel plus per-portal and per-profile conversion metrics |
 | `GET /api/config`, `PUT /api/config` | Masked config read and partial merge update (reschedules APScheduler) |
 | `GET /api/resume`, `POST /api/resume` | Get or upload default `.pdf`/`.docx`/`.txt`/`.md` resume |
-| `GET /api/jobs`, `PATCH /api/jobs/{job_id}`, `POST /api/jobs/{job_id}/dismiss` | List/filter tracked jobs (`status`, `category`, `source` + `categories` counts), update status, or dismiss a job |
+| `GET /api/jobs`, `PATCH /api/jobs/{job_id}`, `POST /api/jobs/{job_id}/dismiss` | List/filter tracked jobs (`status`, `category`, `source`, `categories`, and `tracker_sync` status), update status/notes/expected date (`StatusUpdatePayload`), or dismiss a job via `delete_records()` |
 | `POST /api/jobs/{job_id}/apply`, `POST /api/jobs/apply-pending` | Trigger single-job apply or batch retry (supports `status` and `category` filters) |
 | `POST /api/jobs/bulk-apply`, `POST /api/jobs/bulk-dismiss` | Bulk retry or dismiss a selected list of `job_ids` |
 | `POST /api/run-now`, `POST /api/sync-email` | Immediate search/apply cycle or IMAP status sync |
-| `GET /api/excel/download`, `POST /api/excel/open` | Download `.xlsx` or open locally via `os.startfile` |
+| `GET /api/excel/download`, `POST /api/excel/sync`, `POST /api/excel/open` | Reconcile & download latest `.xlsx` (serving `_latest.xlsx` if locked), force workbook sync, or open locally via `os.startfile` |
 | `GET /api/profiles`, `POST /api/profiles`, `POST /api/profiles/{id}/toggle`, `DELETE /api/profiles/{id}` | Manage `ResumeSlot` profiles, active/paused state, and LaTeX code |
 | `POST /api/portals/{id}/verify`, `POST /api/portals/verify-all` | Live-verify a single portal or all enabled built-in + custom browser portals |
 | `GET /api/system/capabilities` | Return runtime health for Playwright, LaTeX engine, CDP reachability, SMTP/IMAP, and Excel lock status |
