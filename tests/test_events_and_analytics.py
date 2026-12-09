@@ -209,3 +209,17 @@ def test_bulk_stopped_retry_and_dismiss(tmp_path: Path, monkeypatch):
     assert dismissed["removed"] == 1
     assert dismissed["count"] == 1
 
+
+def test_dashboard_html_contains_theme_a11y_sse_and_funnel(tmp_path: Path):
+    app = create_app(data_dir=tmp_path, start_scheduler=False)
+    route_map = {r.path: r.endpoint for r in app.routes if hasattr(r, "endpoint")}
+    html = route_map["/"]().body.decode("utf-8")
+    assert "theme-toggle-btn" in html
+    assert "ajp_theme" in html
+    assert 'aria-current="page"' in html
+    assert "skeleton-card" in html
+    assert "empty-state" in html
+    assert "EventSource(\"/api/events\")" in html
+    assert "analytics-funnel-wrap" in html
+    assert "bulk-retry-btn" in html
+

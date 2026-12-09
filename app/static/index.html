@@ -58,7 +58,50 @@
       --space-3: 16px;
       --space-4: 22px;
       --space-5: 28px;
+      --topbar-bg: rgba(13, 19, 33, 0.94);
+      --log-bg: #050811;
+      --log-text: #a7f3d0;
     }
+
+    [data-theme="light"] {
+      --bg: #f1f5f9;
+      --sidebar: #ffffff;
+      --surface: #ffffff;
+      --surface-2: #e2e8f0;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --topbar-bg: rgba(255, 255, 255, 0.94);
+      --log-bg: #0f172a;
+      --log-text: #a7f3d0;
+    }
+
+    /* Skeleton loaders & empty states */
+    .skeleton {
+      background: linear-gradient(90deg, var(--surface-2) 25%, rgba(148,163,184,0.18) 50%, var(--surface-2) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.3s infinite linear;
+      border-radius: 8px;
+    }
+    .skeleton-line { height: 14px; margin: 8px 0; }
+    .skeleton-card { height: 74px; margin-bottom: 10px; }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+    .empty-state {
+      text-align: center;
+      padding: 26px 16px;
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      background: rgba(59,130,246,0.03);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .empty-state svg { width: 52px; height: 52px; opacity: 0.85; }
+    .empty-state-title { font-weight: 700; font-size: 14.5px; }
 
     *, *::before, *::after { box-sizing: border-box; }
     html, body { height: 100%; margin: 0; }
@@ -205,7 +248,7 @@
       min-height: 66px;
       padding: var(--space-2) var(--space-4);
       border-bottom: 1px solid var(--border);
-      background: rgba(13, 19, 33, 0.94);
+      background: var(--topbar-bg);
       backdrop-filter: blur(8px);
       display: flex;
       align-items: center;
@@ -523,7 +566,7 @@
 
     <nav class="nav" aria-label="Independent Functional Sections">
       <div class="nav-group-title">Monitor</div>
-      <a class="nav-item active" href="#overview" data-tab="overview" onclick="switchTab('overview')">
+      <a class="nav-item active" href="#overview" data-tab="overview" aria-current="page" onclick="switchTab('overview')">
         <span class="nav-item-main"><span>📊</span><span class="nav-label">Command Overview</span></span>
       </a>
       <a class="nav-item" href="#engine" data-tab="engine" onclick="switchTab('engine')">
@@ -585,6 +628,7 @@
 
       <div class="top-actions" role="toolbar" aria-label="Quick Automation Actions">
         <input type="text" class="global-search" id="global-job-search" aria-label="Quick search tracked jobs" placeholder="Quick search jobs (Press /)..." oninput="onGlobalSearch(this.value)" />
+        <button type="button" class="btn-secondary btn-sm" id="theme-toggle-btn" onclick="toggleTheme()" title="Switch Dark / Light Theme" aria-label="Toggle dark or light theme">🌙</button>
         <button type="button" class="btn-green" id="top-auto-apply-btn" onclick="toggleAutoApply()">⚡ Auto Apply: ON</button>
         <button type="button" class="btn-primary" onclick="runNow()">▶ Run Cycle</button>
         <button type="button" class="btn-secondary" onclick="syncEmail()">✉ Sync Inbox</button>
@@ -627,7 +671,9 @@
             <h2>Conversion Funnel &amp; Portal/Profile Performance</h2>
             <span class="muted" id="analytics-total-label">Applied → Offer Conversion</span>
           </div>
-          <div id="analytics-funnel-wrap" style="margin-bottom:14px;"></div>
+          <div id="analytics-funnel-wrap" style="margin-bottom:14px;">
+            <div class="skeleton skeleton-card"></div>
+          </div>
           <div class="grid-2">
             <div>
               <h3>Conversion by Portal</h3>
@@ -664,7 +710,10 @@
               <h2>Recent Applications</h2>
               <a class="btn btn-secondary btn-sm" href="#tracker" onclick="switchTab('tracker')">Full Tracker →</a>
             </div>
-            <div id="overview-recent-jobs" class="muted">No applications recorded yet.</div>
+            <div id="overview-recent-jobs" class="muted">
+              <div class="skeleton skeleton-line" style="width:85%"></div>
+              <div class="skeleton skeleton-line" style="width:70%"></div>
+            </div>
           </article>
 
           <article class="card">
@@ -789,7 +838,10 @@
             <h3>Active &amp; Paused Resume Profiles</h3>
             <button type="button" class="btn-primary btn-sm" onclick="clearProfileForm(); switchTab('latex');">+ Create LaTeX Profile</button>
           </div>
-          <div id="profiles-list" class="portals-grid"></div>
+          <div id="profiles-list" class="portals-grid">
+            <div class="skeleton skeleton-card"></div>
+            <div class="skeleton skeleton-card"></div>
+          </div>
         </article>
       </section>
 
@@ -861,7 +913,11 @@
             </select>
           </div>
 
-          <div class="portals-grid" id="portals-grid"></div>
+          <div class="portals-grid" id="portals-grid">
+            <div class="skeleton skeleton-card"></div>
+            <div class="skeleton skeleton-card"></div>
+            <div class="skeleton skeleton-card"></div>
+          </div>
         </article>
       </section>
 
@@ -1332,12 +1388,74 @@
 
     function switchTab(tab) {
       const valid = Object.prototype.hasOwnProperty.call(TAB_TITLES, tab) ? tab : "overview";
-      document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.tab === valid));
-      document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === `tab-${valid}`));
+      document.querySelectorAll(".nav-item").forEach(b => {
+        const isActive = b.dataset.tab === valid;
+        b.classList.toggle("active", isActive);
+        if (isActive) b.setAttribute("aria-current", "page");
+        else b.removeAttribute("aria-current");
+      });
+      document.querySelectorAll(".tab-pane").forEach(p => {
+        const isActive = p.id === `tab-${valid}`;
+        p.classList.toggle("active", isActive);
+        p.setAttribute("aria-hidden", isActive ? "false" : "true");
+      });
       document.getElementById("topbar-title").textContent = TAB_TITLES[valid];
       document.body.classList.remove("mobile-nav-open");
       if (window.location.hash !== `#${valid}`) history.replaceState(null, "", `#${valid}`);
     }
+
+    function applySavedTheme() {
+      const theme = localStorage.getItem("ajp_theme") || "dark";
+      document.documentElement.setAttribute("data-theme", theme);
+      const btn = document.getElementById("theme-toggle-btn");
+      if (btn) btn.textContent = theme === "light" ? "☀" : "🌙";
+    }
+
+    function toggleTheme() {
+      const cur = document.documentElement.getAttribute("data-theme") || "dark";
+      const next = cur === "light" ? "dark" : "light";
+      localStorage.setItem("ajp_theme", next);
+      applySavedTheme();
+      toast(`Switched to ${next} theme.`);
+    }
+
+    function emptyStateHtml(title, desc, ctaLabel, ctaExpr) {
+      return `
+        <div class="empty-state">
+          <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <circle cx="32" cy="32" r="28" stroke="#3b82f6" stroke-width="2.5" stroke-dasharray="6 4"/>
+            <rect x="20" y="22" width="24" height="20" rx="4" stroke="#94a3b8" stroke-width="2.5"/>
+            <path d="M26 30h12M26 36h8" stroke="#3b82f6" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+          <div class="empty-state-title">${esc(title)}</div>
+          <div class="muted">${esc(desc)}</div>
+          ${ctaLabel ? `<button type="button" class="btn-primary btn-sm" onclick="${ctaExpr}">${esc(ctaLabel)}</button>` : ""}
+        </div>
+      `;
+    }
+
+    (function bindSidebarKeyboardNav() {
+      const nav = document.querySelector(".nav");
+      if (!nav) return;
+      nav.addEventListener("keydown", (e) => {
+        const items = Array.from(nav.querySelectorAll(".nav-item"));
+        const idx = items.indexOf(document.activeElement);
+        if (idx === -1) return;
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          items[(idx + 1) % items.length].focus();
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          items[(idx - 1 + items.length) % items.length].focus();
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          items[0].focus();
+        } else if (e.key === "End") {
+          e.preventDefault();
+          items[items.length - 1].focus();
+        }
+      });
+    })();
 
     window.addEventListener("hashchange", () => {
       const h = window.location.hash.replace("#", "");
@@ -1759,7 +1877,7 @@
 
       const listEl = document.getElementById("profiles-list");
       if (!profilesCache.length) {
-        listEl.innerHTML = `<div class="muted">No multi-profile slots yet. Scan a folder or create one in LaTeX PDF Studio.</div>`;
+        listEl.innerHTML = emptyStateHtml("No Resume Profiles Yet", "Scan a folder of resumes or create a JD-tailored LaTeX profile.", "+ Create LaTeX Profile", "clearProfileForm(); switchTab('latex');");
         return;
       }
       listEl.innerHTML = profilesCache.map(p => `
@@ -1896,7 +2014,7 @@
 
       const grid = document.getElementById("portals-grid");
       if (!filtered.length) {
-        grid.innerHTML = `<div class="muted">No portals match your filter.</div>`;
+        grid.innerHTML = emptyStateHtml("No Portals Match Filter", "Reset search or filter settings to view all job boards.", "Reset Filter", "document.getElementById('portal-search').value=''; document.getElementById('portal-filter').value='ALL'; renderPortals();");
         return;
       }
 
@@ -2065,7 +2183,7 @@
 
       const recentEl = document.getElementById("overview-recent-jobs");
       recentEl.innerHTML = !jobsCache.length
-        ? `<span class="muted">No applications tracked yet. Click <strong>▶ Run Cycle</strong> to begin.</span>`
+        ? emptyStateHtml("No Applications Tracked Yet", "Launch a search & auto-apply cycle to start matching jobs.", "▶ Run Search & Apply", "runNow()")
         : jobsCache.slice(0, 5).map(j => `
           <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border); gap:10px;">
             <div>
@@ -2190,9 +2308,8 @@
       const banner = document.getElementById("stopped-fix-banner");
 
       if (!entries.length) {
-        const empty = `<div class="muted">No stopped applications detected — everything matched is applied or cleanly processed!</div>`;
-        ov.innerHTML = empty;
-        sg.innerHTML = empty;
+        ov.innerHTML = emptyStateHtml("No Stopped Applications", "All matched jobs were submitted or cleanly processed.", "▶ Run New Cycle", "runNow()");
+        sg.innerHTML = emptyStateHtml("Clean Queue — Zero Stopped Jobs", "No paused or blocked applications need manual attention.", "📋 Open Excel Tracker", "switchTab('tracker')");
         if (banner) banner.style.display = "none";
         return;
       }
@@ -2241,7 +2358,7 @@
 
       const tbody = document.getElementById("stopped-tbody");
       if (!stopped.length) {
-        tbody.innerHTML = `<tr><td colspan="6" class="muted">No stopped applications in this category.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6">${emptyStateHtml("No Stopped Jobs in This View", "Select another stop-reason category or run a fresh search cycle.", "Show All Stopped", "selectStopCategory('ALL')")}</td></tr>`;
         updateBulkButtons();
         return;
       }
@@ -2291,7 +2408,7 @@
 
       const tbody = document.getElementById("jobs-tbody");
       if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="8" class="muted">No matching job records found.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8">${emptyStateHtml("No Matching Job Records", "Try clearing filters or run a job search cycle.", "▶ Run Search & Apply", "runNow()")}</td></tr>`;
         return;
       }
 
@@ -2422,6 +2539,7 @@
       document.getElementById("analytics-by-profile").innerHTML = renderMini(data.by_profile || [], "profile");
     }
 
+    applySavedTheme();
     const initialTab = window.location.hash.replace("#", "");
     if (initialTab) switchTab(initialTab);
     refreshAll();
