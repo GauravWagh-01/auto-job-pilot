@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import queue
 import re
 import shutil
 import threading
@@ -12,8 +13,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Optional
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -124,6 +125,50 @@ def create_app(data_dir: Path = DEFAULT_DATA_DIR, start_scheduler: bool = True) 
     @app.get("/api/status")
     def get_status():
         return service.get_status_snapshot()
+
+    @app.get("/api/events")
+    def stream_events(request: Request, once: bool = False):
+        """Stream real-time Server-Sent Events (SSE) for cycles, per-job apply steps, statuses, and logs."""
+        def _format_sse(event_name: str, data: dict) -> str:
+            return f"event: {event_name}\ndata: {json.dumps(data)}\n\n"
+
+        def _event_generator():
+            q = service.subscribe_events()
+            try:
+                snap = service.get_status_snapshot()
+                yield _format_sse(
+                    "snapshot",
+                    {
+                        "type": "snapshot",
+                        "cycle_in_progress": snap["cycle_in_progress"],
+                        "automation_enabled": snap["automation_enabled"],
+                        "dry_run": snap["dry_run"],
+                        "total_tracked": snap["total_tracked"],
+                        "last_summary": snap["last_summary"],
+                        "logs": snap["logs"][:20],
+                    },
+                )
+                if once:
+                    return
+                while True:
+                    try:
+                        ev = q.get(timeout=15.0)
+                        ev_type = str(ev.get("type") or "message")
+                        yield _format_sse(ev_type, ev)
+                    except queue.Empty:
+                        yield ": keepalive\n\n"
+            finally:
+                service.unsubscribe_events(q)
+
+        return StreamingResponse(
+            _event_generator(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "X-Accel-Buffering": "no",
+            },
+        )
 
     @app.get("/api/config")
     def get_config():

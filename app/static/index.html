@@ -717,6 +717,14 @@
             </div>
           </article>
         </div>
+
+        <article class="card">
+          <div class="card-header">
+            <h3>Live Pipeline Event Stream (SSE)</h3>
+            <span class="badge b-info" id="sse-conn-badge">Connecting...</span>
+          </div>
+          <div id="engine-live-stream" class="logs-box" style="max-height:220px;">Waiting for live cycle or apply events...</div>
+        </article>
       </section>
 
       <!-- 3. INDEPENDENT SECTION: RESUMES & FOLDER AUTO-PROFILE -->
@@ -1201,6 +1209,9 @@
     let configCache = null;
     let activeCookiePortalId = null;
     let pollTimer = null;
+    let sseSource = null;
+    let sseConnected = false;
+    let liveStepsHistory = [];
 
     function esc(s) {
       return String(s || "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1272,9 +1283,93 @@
 
     function scheduleNextPoll(cycleBusy) {
       if (pollTimer) clearTimeout(pollTimer);
+      if (sseConnected && !cycleBusy) return;
       pollTimer = setTimeout(async () => {
         await Promise.all([loadStatus(), loadJobs()]);
       }, cycleBusy ? 3000 : 18000);
+    }
+
+    function setNavbarCycleState(running, textOverride = "") {
+      const dotClass = "status-dot " + (running ? "busy" : ((configCache && configCache.automation && !configCache.automation.enabled) ? "paused" : ""));
+      document.getElementById("sidebar-dot").className = dotClass;
+      document.getElementById("topbar-dot").className = dotClass;
+      const livePill = document.getElementById("cycle-live-pill");
+      livePill.classList.toggle("running", !!running);
+      document.getElementById("cycle-live-text").textContent = textOverride || (running ? "Cycle Running Live..." : ((configCache && configCache.automation && !configCache.automation.enabled) ? "Scheduler Paused" : "Idle · 24/7 Ready"));
+    }
+
+    function pushLiveStepLine(line) {
+      liveStepsHistory.unshift(line);
+      liveStepsHistory = liveStepsHistory.slice(0, 40);
+      const box = document.getElementById("engine-live-stream");
+      if (box) box.textContent = liveStepsHistory.join("\n");
+    }
+
+    function initEventStream() {
+      const sseBadge = document.getElementById("sse-conn-badge");
+      if (typeof EventSource === "undefined") {
+        if (sseBadge) sseBadge.textContent = "Polling Fallback";
+        return;
+      }
+      try {
+        if (sseSource) sseSource.close();
+        sseSource = new EventSource("/api/events");
+        sseSource.addEventListener("open", () => {
+          sseConnected = true;
+          if (sseBadge) { sseBadge.textContent = "Live SSE Connected"; sseBadge.className = "badge b-ok"; }
+        });
+        sseSource.addEventListener("snapshot", (ev) => {
+          sseConnected = true;
+          if (sseBadge) { sseBadge.textContent = "Live SSE Connected"; sseBadge.className = "badge b-ok"; }
+          const d = JSON.parse(ev.data || "{}");
+          setNavbarCycleState(!!d.cycle_in_progress);
+        });
+        sseSource.addEventListener("cycle_start", () => {
+          setNavbarCycleState(true, "Cycle Running Live...");
+          pushLiveStepLine(`[${new Date().toLocaleTimeString()}] Cycle started`);
+        });
+        sseSource.addEventListener("job_step", (ev) => {
+          const d = JSON.parse(ev.data || "{}");
+          const label = d.title ? `${d.step} · ${d.title}` : (d.step || "Working...");
+          setNavbarCycleState(true, `Running: ${label.slice(0, 42)}`);
+          pushLiveStepLine(`[${new Date().toLocaleTimeString()}] ${d.step || "Step"}${d.title ? ` — ${d.title}` : ""}${d.detail ? ` (${d.detail})` : ""}`);
+        });
+        sseSource.addEventListener("job_status", (ev) => {
+          const d = JSON.parse(ev.data || "{}");
+          pushLiveStepLine(`[${new Date().toLocaleTimeString()}] Result: ${d.title || ""} → ${d.status || ""}`);
+          loadJobs();
+        });
+        sseSource.addEventListener("cycle_finish", (ev) => {
+          const d = JSON.parse(ev.data || "{}");
+          setNavbarCycleState(false);
+          if (d.summary) {
+            document.getElementById("eng-fetched").textContent = d.summary.jobs_fetched || 0;
+            document.getElementById("eng-matched").textContent = d.summary.jobs_matched || 0;
+            document.getElementById("eng-applied").textContent = d.summary.jobs_applied || 0;
+            document.getElementById("eng-action").textContent = d.summary.jobs_action_needed || 0;
+          }
+          pushLiveStepLine(`[${new Date().toLocaleTimeString()}] Cycle finished`);
+          loadStatus();
+          loadJobs();
+        });
+        sseSource.addEventListener("log", (ev) => {
+          const d = JSON.parse(ev.data || "{}");
+          if (d.line) {
+            logsCache.unshift(d.line);
+            logsCache = logsCache.slice(0, 150);
+            renderLogs();
+            document.getElementById("overview-logs").textContent = logsCache.slice(0, 12).join("\n") || "No logs yet.";
+          }
+        });
+        sseSource.addEventListener("error", () => {
+          sseConnected = false;
+          if (sseBadge) { sseBadge.textContent = "Polling Fallback"; sseBadge.className = "badge b-warn"; }
+          scheduleNextPoll(false);
+        });
+      } catch (_err) {
+        sseConnected = false;
+        if (sseBadge) sseBadge.textContent = "Polling Fallback";
+      }
     }
 
     async function loadStatus() {
@@ -2090,6 +2185,7 @@
     const initialTab = window.location.hash.replace("#", "");
     if (initialTab) switchTab(initialTab);
     refreshAll();
+    initEventStream();
   </script>
 </body>
 </html>

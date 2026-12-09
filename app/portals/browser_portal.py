@@ -1196,11 +1196,19 @@ def run_smart_multi_step_apply(
     easy_apply_selectors: Tuple[str, ...] = (),
     cleanup_fn: Optional[Callable[[], None]] = None,
     requires_login: bool = True,
+    progress_cb: Optional[Callable[[str, str], None]] = None,
 ) -> Tuple[ApplicationStatus, str, str]:
     """Run the unified cross-platform multi-step screening, fill, submit, and verification engine."""
     def _done():
         if cleanup_fn:
             cleanup_fn()
+
+    def _emit(step_name: str, detail: str = "") -> None:
+        if progress_cb:
+            try:
+                progress_cb(step_name, detail)
+            except Exception:
+                pass
 
     c = cfg.candidate
     spec_proxy_id = portal_id
@@ -1369,6 +1377,7 @@ def run_smart_multi_step_apply(
         easy_apply_selectors = ("button.jobs-apply-button:visible",)
 
     for _step in range(12):
+        _emit(f"Filling Step {_step + 1}", portal_name)
         _fill_modal_step_fields(page, profile, c, resume_path, step_ms, scope_selectors=scope_selectors)
 
         try:
@@ -1381,6 +1390,7 @@ def run_smart_multi_step_apply(
 
         submit_btn = page.locator(submit_sel).first
         if submit_btn.count() > 0:
+            _emit("Submitting & Verifying", portal_name)
             submit_btn.scroll_into_view_if_needed()
             page.wait_for_timeout(max(450, step_ms // 2))
             submit_btn.click()
@@ -1468,6 +1478,7 @@ def apply_on_browser_portal(
     profile: ResumeProfile,
     profile_dir: Path,
     resume_override: Optional[Path] = None,
+    progress_cb: Optional[Callable[[str, str], None]] = None,
 ) -> Tuple[ApplicationStatus, str, str]:
     """Attempt authenticated Easy/Quick Apply or multi-step form submission on a portal."""
     try:
@@ -1527,6 +1538,7 @@ def apply_on_browser_portal(
                 easy_apply_selectors=spec.easy_apply_selectors,
                 cleanup_fn=_cleanup,
                 requires_login=spec.requires_login,
+                progress_cb=progress_cb,
             )
     except Exception as exc:
         return (

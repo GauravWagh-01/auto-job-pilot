@@ -302,11 +302,19 @@ def apply_with_ats_page(
     resume_path: Optional[Path],
     step_ms: int,
     cleanup_fn: Optional[Callable[[], None]] = None,
+    progress_cb: Optional[Callable[[str, str], None]] = None,
 ) -> Tuple[ApplicationStatus, str, str]:
     """Execute ATS-tailored multi-step apply on an already-navigated Playwright page."""
     def _done():
         if cleanup_fn:
             cleanup_fn()
+
+    def _emit(step_name: str, detail: str = "") -> None:
+        if progress_cb:
+            try:
+                progress_cb(step_name, detail)
+            except Exception:
+                pass
 
     gate = _detect_gate(page)
     if gate:
@@ -383,10 +391,12 @@ def apply_with_ats_page(
     next_joined = ", ".join(spec.next_selectors)
 
     for _ in range(10):
+        _emit(f"Filling {spec.name} Step {_ + 1}", job.title)
         fill_ats_connector_fields(page, spec, profile, cfg.candidate, resume_path, step_ms)
 
         submit_btn = page.locator(submit_joined).first if submit_joined else None
         if submit_btn and submit_btn.count() > 0 and submit_btn.is_visible():
+            _emit(f"Submitting {spec.name}", job.title)
             submit_btn.scroll_into_view_if_needed()
             page.wait_for_timeout(max(400, step_ms // 2))
             submit_btn.click()
@@ -465,6 +475,7 @@ def apply_on_ats_connector(
     profile: ResumeProfile,
     browser_profiles_dir: Optional[Path] = None,
     resume_override: Optional[Path] = None,
+    progress_cb: Optional[Callable[[str, str], None]] = None,
 ) -> Tuple[ApplicationStatus, str, str]:
     """Open an ATS job URL in Playwright and run its dedicated connector."""
     try:
@@ -507,6 +518,7 @@ def apply_on_ats_connector(
                 resume_path=resume_path,
                 step_ms=step_ms,
                 cleanup_fn=_cleanup,
+                progress_cb=progress_cb,
             )
     except Exception as exc:
         return (

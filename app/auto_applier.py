@@ -12,7 +12,7 @@ import smtplib
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 from app.config import AppConfig
 from app.models import ApplicationRecord, ApplicationStatus, MatchResult, ResumeProfile, classify_stop_category
@@ -270,8 +270,15 @@ def apply_to_job(
     resume_override: Optional[Path] = None,
     profile_name: str = "",
     force_apply: bool = False,
+    progress_cb: Optional[Callable[[str, str], None]] = None,
 ) -> ApplicationRecord:
     """Apply to a matched job using the best compliant method available."""
+    def _step(name: str, detail: str = "") -> None:
+        if progress_cb:
+            try:
+                progress_cb(name, detail)
+            except Exception:
+                pass
     now = datetime.now(timezone.utc)
     expected_dt = (now + timedelta(days=cfg.automation.expected_result_days)).strftime("%Y-%m-%d")
     resume_path = resume_override or (Path(cfg.resume_path) if cfg.resume_path else None)
@@ -318,6 +325,7 @@ def apply_to_job(
 
     # Path A: Direct Email Apply
     if match.job.apply_email and cfg.email.smtp_enabled and cfg.email.smtp_user and cfg.email.smtp_password:
+        _step("Sending Email Application", match.job.apply_email)
         try:
             _send_email_application(match, cfg, profile, resume_path)
             return _record(
@@ -339,8 +347,15 @@ def apply_to_job(
     if spec and browser_profiles_dir is not None:
         profile_dir = resolve_profile_dir(browser_profiles_dir, spec.portal_id)
         if cfg.automation.cdp_url or has_saved_session(profile_dir) or cfg.automation.enable_browser_apply:
+            _step(f"Opening {spec.name}", match.job.title)
             status, method, notes = apply_on_browser_portal(
-                spec, match.job, cfg, profile, profile_dir, resume_override=resume_path
+                spec,
+                match.job,
+                cfg,
+                profile,
+                profile_dir,
+                resume_override=resume_path,
+                progress_cb=progress_cb,
             )
             channel = (
                 "Email + Portal Tracker (IMAP Auto-Tracked)"
@@ -353,6 +368,7 @@ def apply_to_job(
     ats_url = match.job.apply_url or match.job.url
     ats_spec = detect_ats_connector(ats_url)
     if ats_spec and (cfg.automation.enable_browser_apply or force_apply):
+        _step(f"Opening {ats_spec.name} ATS", ats_url)
         status, method, notes = apply_on_ats_connector(
             ats_spec,
             match.job,
@@ -360,6 +376,7 @@ def apply_to_job(
             profile,
             browser_profiles_dir=browser_profiles_dir,
             resume_override=resume_path,
+            progress_cb=progress_cb,
         )
         channel = (
             "Email Reply (IMAP Auto-Tracked)"
@@ -370,6 +387,7 @@ def apply_to_job(
 
     # Path C: Generic Browser Form Auto-Apply (when enabled or explicitly clicked)
     if (cfg.automation.enable_browser_apply or force_apply) and (match.job.apply_url or match.job.url):
+        _step("Opening ATS Form", match.job.apply_url or match.job.url)
         status, method, notes = _try_browser_apply(
             match, cfg, profile, resume_path, browser_profiles_dir=browser_profiles_dir
         )

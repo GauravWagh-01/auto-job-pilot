@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import json
 import logging
+import queue
 import re
 import threading
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from apscheduler.schedulers.background import BackgroundScheduler
 
@@ -37,7 +38,37 @@ class JobPilotService:
         self._running = False
         self._logs: List[str] = []
         self._last_summary: Optional[CycleSummary] = None
+        self._subscribers_lock = threading.Lock()
+        self._subscribers: List[queue.Queue] = []
         self._load_state()
+
+    def subscribe_events(self) -> queue.Queue:
+        q: queue.Queue = queue.Queue(maxsize=250)
+        with self._subscribers_lock:
+            self._subscribers.append(q)
+        return q
+
+    def unsubscribe_events(self, q: queue.Queue) -> None:
+        with self._subscribers_lock:
+            self._subscribers = [sub for sub in self._subscribers if sub is not q]
+
+    def emit_event(self, event_type: str, data: Optional[Dict[str, Any]] = None) -> None:
+        payload = {
+            "type": event_type,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            **(data or {}),
+        }
+        with self._subscribers_lock:
+            subs = list(self._subscribers)
+        for q in subs:
+            try:
+                q.put_nowait(payload)
+            except queue.Full:
+                try:
+                    q.get_nowait()
+                    q.put_nowait(payload)
+                except Exception:
+                    pass
 
     def _log(self, msg: str) -> None:
         stamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -52,6 +83,7 @@ class JobPilotService:
         except Exception:
             pass
         self._save_state()
+        self.emit_event("log", {"line": line, "message": msg})
 
     def _load_state(self) -> None:
         if self.store.state_file.exists():
@@ -267,6 +299,7 @@ class JobPilotService:
             except Exception as exc:
                 self._log(f"LaTeX PDF compile fallback for '{m.job.title}': {exc}")
 
+        self.emit_event("job_step", {"job_id": rec.job_id, "title": rec.title, "company": rec.company, "step": "Starting single-job apply"})
         updated = apply_to_job(
             m,
             cfg,
@@ -275,9 +308,25 @@ class JobPilotService:
             resume_override=chosen_resume,
             profile_name=slot_name,
             force_apply=True,
+            progress_cb=lambda step, detail="": self.emit_event(
+                "job_step",
+                {"job_id": rec.job_id, "title": rec.title, "company": rec.company, "step": step, "detail": detail},
+            ),
         )
         tracker.upsert_records([updated])
         self._log(f"Single-job apply '{updated.title}': {updated.status}")
+        self.emit_event(
+            "job_status",
+            {
+                "job_id": updated.job_id,
+                "title": updated.title,
+                "company": updated.company,
+                "source": updated.source,
+                "status": updated.status,
+                "stop_category": updated.stop_category,
+                "apply_method": updated.apply_method,
+            },
+        )
         return updated
 
     def apply_pending_records(
@@ -379,10 +428,12 @@ class JobPilotService:
 
         summary = CycleSummary(started_at=datetime.now(timezone.utc))
         self._running = True
+        self.emit_event("cycle_start", {"cycle_in_progress": True})
         try:
             cfg = self.store.load()
             if not cfg.automation.enabled and not force:
                 summary.finished_at = datetime.now(timezone.utc)
+                self.emit_event("cycle_finish", {"cycle_in_progress": False, "summary": summary.model_dump(mode="json")})
                 return summary
 
             if cfg.automation.resume_folder_path and cfg.automation.auto_sync_resume_folder:
@@ -422,6 +473,7 @@ class JobPilotService:
             daily_remaining = max(0, cfg.automation.max_applies_per_day - applied_today)
 
             self._log(f"Searching jobs on {', '.join(cfg.automation.enable_sources)} across {len(slots)} profile(s)...")
+            self.emit_event("job_step", {"step": "Searching portals & feeds", "detail": ", ".join(cfg.automation.enable_sources)})
             jobs, fetch_errors = search_all_sources(
                 cfg.automation.enable_sources,
                 combined_profile,
@@ -485,8 +537,24 @@ class JobPilotService:
                     browser_profiles_dir=self.store.browser_profiles_dir,
                     resume_override=chosen_resume,
                     profile_name=slot_name,
+                    progress_cb=lambda step, detail="", _j=m.job: self.emit_event(
+                        "job_step",
+                        {"job_id": _j.job_id, "title": _j.title, "company": _j.company, "step": step, "detail": detail},
+                    ),
                 )
                 new_records.append(rec)
+                self.emit_event(
+                    "job_status",
+                    {
+                        "job_id": rec.job_id,
+                        "title": rec.title,
+                        "company": rec.company,
+                        "source": rec.source,
+                        "status": rec.status,
+                        "stop_category": rec.stop_category,
+                        "apply_method": rec.apply_method,
+                    },
+                )
                 if rec.status in (ApplicationStatus.APPLIED.value, ApplicationStatus.DRY_RUN.value):
                     summary.jobs_applied += 1
                 else:
@@ -513,6 +581,13 @@ class JobPilotService:
         finally:
             self._running = False
             self._save_state()
+            self.emit_event(
+                "cycle_finish",
+                {
+                    "cycle_in_progress": False,
+                    "summary": (self._last_summary.model_dump(mode="json") if self._last_summary else summary.model_dump(mode="json")),
+                },
+            )
             self._cycle_lock.release()
 
     def run_status_sync_cycle(self) -> CycleSummary:
