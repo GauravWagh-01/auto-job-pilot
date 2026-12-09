@@ -19,6 +19,7 @@ Canonical Excel and dashboard status strings:
 - `ACTION_NEEDED_CAPTCHA = "Action Needed (CAPTCHA/Login)"`
 - `ACTION_NEEDED_FORM = "Action Needed (Form Review)"`
 - `ACTION_NEEDED_EXTERNAL = "Stopped (External Company Site)"`
+- `STOPPED_ATS_ACCOUNT = "Stopped (ATS Account Required)"`
 - `ACTION_NEEDED_SETUP = "Action Needed (Email/Browser Setup)"`
 - `STOPPED_CLOSED = "Stopped (Job Closed / No Apply)"`
 - `STOPPED_BROWSER_ERROR = "Stopped (Browser / Network Error)"`

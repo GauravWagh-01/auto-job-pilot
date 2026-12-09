@@ -17,11 +17,13 @@ FastAPI application factory (`create_app`), REST API endpoints, static dashboard
 | `GET /` | Serves `app/static/index.html` |
 | `GET /robots.txt`, `GET /sitemap.xml` | Local SEO discovery files |
 | `GET /api/health` | Health check (`{"ok": true, "service": "Auto Job Pilot"}`) |
-| `GET /api/status` | Scheduler state, `total_tracked`, `last_summary`, latest 50 logs |
+| `GET /api/status`, `GET /api/events` | Scheduler state snapshot and real-time Server-Sent Events (SSE) stream (`snapshot`, `cycle_start`, `job_step`, `job_status`, `cycle_finish`, `log`) |
+| `GET /api/analytics` | Cumulative conversion funnel plus per-portal and per-profile conversion metrics |
 | `GET /api/config`, `PUT /api/config` | Masked config read and partial merge update (reschedules APScheduler) |
 | `GET /api/resume`, `POST /api/resume` | Get or upload default `.pdf`/`.docx`/`.txt`/`.md` resume |
 | `GET /api/jobs`, `PATCH /api/jobs/{job_id}`, `POST /api/jobs/{job_id}/dismiss` | List/filter tracked jobs (`status`, `category`, `source` + `categories` counts), update status, or dismiss a job |
 | `POST /api/jobs/{job_id}/apply`, `POST /api/jobs/apply-pending` | Trigger single-job apply or batch retry (supports `status` and `category` filters) |
+| `POST /api/jobs/bulk-apply`, `POST /api/jobs/bulk-dismiss` | Bulk retry or dismiss a selected list of `job_ids` |
 | `POST /api/run-now`, `POST /api/sync-email` | Immediate search/apply cycle or IMAP status sync |
 | `GET /api/excel/download`, `POST /api/excel/open` | Download `.xlsx` or open locally via `os.startfile` |
 | `GET /api/profiles`, `POST /api/profiles`, `POST /api/profiles/{id}/toggle`, `DELETE /api/profiles/{id}` | Manage `ResumeSlot` profiles, active/paused state, and LaTeX code |

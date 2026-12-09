@@ -16,9 +16,11 @@ Executes the application strategy for a matched job (`MatchResult`) and returns 
    - Calls `_send_email_application(...)` via `smtplib.SMTP(..., 587).starttls()`, attaching `resume_override or cfg.resume_path`.
    - Returns `APPLIED` (`Email Reply (IMAP Auto-Tracked)`), or `ACTION_NEEDED_SETUP` on SMTP failure.
 4. **Path B — Portal-Specific Authenticated Session (`_find_browser_spec`)**:
-   - If `match.job.source` matches a browser `PortalSpec` and `cdp_url` or `has_saved_session` or `enable_browser_apply` is true, delegates to `apply_on_browser_portal(...)`.
-5. **Path C — Generic ATS / Web Form Auto-Apply (`enable_browser_apply or force_apply`)**:
+   - Delegates to `apply_on_browser_portal(...)` (with optional `progress_cb`).
+5. **Path B2 — Dedicated ATS Connectors (`detect_ats_connector`)**:
+   - Runs before the generic 1-hop fallback for `boards.greenhouse.io`, `jobs.lever.co`, `*.myworkdayjobs.com`, and `jobs.ashbyhq.com`, delegating to `apply_on_ats_connector(...)`.
+6. **Path C — Generic ATS / Web Form Auto-Apply (`enable_browser_apply or force_apply`)**:
    - Calls `_try_browser_apply(...)` (supports `cdp_url` or Chromium headless).
    - Checks visible gates (`_check_gate`, never bypassing) and direct employer `mailto:` links (`_find_mailto`).
    - Delegates form completion to `run_smart_multi_step_apply(...)` from `app/portals/browser_portal.py`, giving Remotive/Arbeitnow/RemoteOK/Himalayas/Jobicy and external ATS pages the same cross-platform screening-question answering, multi-step navigation, slower pacing, post-submit verification, and stop-category classification.
-6. **Path D — Setup Fallback**: Returns `ACTION_NEEDED_SETUP` with actionable notes.
+7. **Path D — Setup Fallback**: Returns `ACTION_NEEDED_SETUP` with actionable notes.

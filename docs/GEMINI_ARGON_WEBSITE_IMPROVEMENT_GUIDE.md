@@ -55,9 +55,22 @@ Whenever an application stops for any reason, `classify_stop_category()` and `Ap
 
 ---
 
+### E. Dedicated ATS Connectors (`app/portals/ats_connectors.py`)
+- Added tailored connectors for **Greenhouse** (`boards.greenhouse.io`), **Lever** (`jobs.lever.co`), **Workday** (`*.myworkdayjobs.com`), and **Ashby** (`jobs.ashbyhq.com`), invoked in `auto_applier.py` before the generic 1-hop fallback and on 1-hop portal redirects.
+- Added `STOPPED_ATS_ACCOUNT` (`"Stopped (ATS Account Required)"`) for Workday-style forced candidate signup gates cleanly mapped by `classify_stop_category()`.
+
+### F. Live SSE Stream, Analytics Funnel, Grounded LLM QA & UI Polish
+- **`GET /api/events`** (`app/main.py` + `JobPilotService.subscribe_events`): Real-time Server-Sent Events streaming `snapshot`, `cycle_start`, `job_step`, `job_status`, `cycle_finish`, and `log` frames into the Engine/Logs tabs and navbar `Cycle Running` indicator, with automatic polling fallback.
+- **`GET /api/analytics`** (`compute_application_analytics` in `app/excel_tracker.py` + inline SVG funnel on `#overview`): Cumulative conversion funnel (`Applied > Email Confirmed > Assessment > Interview > Offer`) plus per-portal and per-profile conversion rates.
+- **Grounded Ollama QA (`query_grounded_ollama_answer`)**: Optional strict fact-grounded fallback in `infer_screening_text_answer()` that never fabricates credentials/degrees and logs answered prompts to `status_notes`.
+- **Stopped Tab Bulk Actions & Guidance**: Multi-select checkboxes, **Retry Selected** (`POST /api/jobs/bulk-apply`), **Dismiss Selected** (`POST /api/jobs/bulk-dismiss`), per-category **How to Fix** hints, and 1-click recommended fix actions.
+- **UI Polish**: Dark/light theme toggle persisted in `localStorage` (`ajp_theme`), skeleton shimmer loaders, inline-SVG empty-state illustrations + CTAs, `aria-current="page"`, and sidebar keyboard arrow navigation.
+
 ## 2. Backend API Additions (`app/main.py`)
+- `GET /api/events` — real-time SSE stream of cycles, job steps, statuses, and logs.
+- `GET /api/analytics` — funnel stages and per-portal / per-profile conversion aggregates.
 - `GET /api/jobs?status=&category=&source=` — returns filtered items plus `categories` breakdown counts.
-- `POST /api/jobs/{job_id}/dismiss` — removes dismissed/closed records cleanly from tracker & Excel.
+- `POST /api/jobs/{job_id}/dismiss`, `POST /api/jobs/bulk-dismiss`, `POST /api/jobs/bulk-apply` — single or bulk retry/dismiss of stopped jobs.
 - `POST /api/jobs/apply-pending?limit=10&status=&category=` — retries stopped jobs globally or by exact stop category/status.
 - `POST /api/profiles/{profile_id}/toggle` — activates/pauses individual resume profiles.
 - `GET /api/system/capabilities` — returns Playwright, LaTeX compiler, CDP reachability, SMTP/IMAP, active profiles, connected portals, and Excel lock/backup health.
@@ -65,7 +78,7 @@ Whenever an application stops for any reason, `classify_stop_category()` and `Ap
 
 ---
 
-## 3. How to Use Gemini Argon to Further Improve the Application
+## 3. Future Extension Notes for Gemini Argon
 
 When prompting **Gemini Argon** on this repository (`C:\Users\gaura\.gemini\antigravity\scratch\auto-job-pilot`), use the structured workflow below to safely iterate on UI, AI question answering, and portal connectors without breaking invariants:
 

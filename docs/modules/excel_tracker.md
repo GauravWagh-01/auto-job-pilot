@@ -23,3 +23,6 @@ Plus a **`Summary`** sheet with `Last Updated`, `Total Tracked Jobs`, and per-st
 
 ## Critical Invariant
 - `_fmt_dt` always writes UTC (`dt.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")`) so `.xlsx` round-trips never drift by local timezone offset.
+
+## Analytics Aggregation
+- **`compute_application_analytics(records) -> dict`**: Computes the cumulative conversion funnel (`Applied` → `Email Confirmed` → `Assessment` → `Interview` → `Offer`) plus per-portal and per-profile conversion rates (`apply_rate_pct`, `response_rate_pct`, `interview_rate_pct`).

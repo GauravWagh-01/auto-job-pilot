@@ -61,7 +61,8 @@ IMAP Inbox Sync + Expected Result Date Check ──► ExcelTracker update
 | `app/job_searchers.py` | [job_searchers.md](./modules/job_searchers.md) | Public API feeds + browser portal search dispatcher |
 | `app/job_matcher.py` | [job_matcher.md](./modules/job_matcher.md) | Deterministic skill/role/India-location scorer + optional Ollama |
 | `app/portals/registry.py` | [portals_registry.md](./modules/portals_registry.md) | Declarative `PortalSpec` definitions for 15 portals + custom sites |
-| `app/portals/browser_portal.py` | [portals_browser_portal.md](./modules/portals_browser_portal.md) | Shared Playwright session, login tab queue, cookie import, Easy Apply |
+| `app/portals/ats_connectors.py` | [portals_ats_connectors.md](./modules/portals_ats_connectors.md) | Dedicated ATS handlers (Greenhouse, Lever, Workday, Ashby) & signup wall detection |
+| `app/portals/browser_portal.py` | [portals_browser_portal.md](./modules/portals_browser_portal.md) | Shared Playwright session, login tab queue, Easy Apply & grounded Ollama fallback |
 | `app/auto_applier.py` | [auto_applier.md](./modules/auto_applier.md) | Multi-path application dispatcher (Email, Portal, 1-hop ATS form) |
 | `app/excel_tracker.py` | [excel_tracker.md](./modules/excel_tracker.md) | Thread-safe & lock-resilient Excel + JSON application tracker |
 | `app/email_tracker.py` | [email_tracker.md](./modules/email_tracker.md) | IMAP inbox classifier & overdue follow-up detector |
