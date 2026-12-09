@@ -14,11 +14,14 @@ import re
 import threading
 import time
 from datetime import datetime, timezone
+import json
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 from urllib.parse import urljoin, urlparse
 
-from app.config import AppConfig, CandidateSettings
+import httpx
+
+from app.config import AppConfig, AutomationSettings, CandidateSettings
 from app.models import (
     ApplicationStatus,
     JobListing,
@@ -654,11 +657,78 @@ def search_browser_portal(
         lock.release()
 
 
+def query_grounded_ollama_answer(
+    question_text: str,
+    profile: ResumeProfile,
+    candidate: CandidateSettings,
+    ollama_url: str = "http://127.0.0.1:11434",
+    ollama_model: str = "llama3.2",
+) -> Optional[str]:
+    """Query local Ollama for an unfamiliar screening question using ONLY grounded candidate facts.
+
+    Returns None whenever the answer cannot be grounded strictly in ResumeProfile + CandidateSettings
+    or when Ollama is unavailable. Never fabricates credentials, degrees, or experience.
+    """
+    q = re.sub(r"\s+", " ", (question_text or "").strip())
+    if not q:
+        return None
+
+    facts = {
+        "name": candidate.full_name or profile.name,
+        "email": candidate.email or profile.email,
+        "phone": candidate.phone or profile.phone,
+        "location": candidate.location or profile.location,
+        "experience_years": profile.experience_years,
+        "skills": list(dict.fromkeys([*profile.skills, *candidate.extra_skills]))[:30],
+        "target_roles": list(dict.fromkeys([*candidate.preferred_roles, *profile.target_roles]))[:10],
+        "notice_period_days": getattr(candidate, "notice_period_days", 0),
+        "current_ctc_lpa": getattr(candidate, "current_ctc_lpa", "0"),
+        "expected_ctc_lpa": getattr(candidate, "expected_ctc_lpa", "5"),
+        "willing_to_relocate": getattr(candidate, "willing_to_relocate", True),
+        "work_authorized": getattr(candidate, "work_authorized", True),
+        "require_sponsorship": getattr(candidate, "require_sponsorship", False),
+        "linkedin_url": candidate.linkedin_url or profile.linkedin_url,
+        "github_url": candidate.github_url or profile.github_url,
+        "portfolio_url": candidate.portfolio_url or profile.portfolio_url,
+        "resume_summary": (profile.summary or profile.raw_text[:1000]).strip(),
+    }
+    prompt = (
+        "You are answering a job application screening question strictly from verified candidate facts.\n"
+        "RULES:\n"
+        "1. Use ONLY the FACTS JSON below. NEVER invent, guess, or exaggerate degrees, certifications, employers, visas, or years of experience.\n"
+        "2. If the question cannot be answered with high certainty from FACTS alone, set grounded=false and answer=\"\".\n"
+        "3. Respond ONLY with strict JSON: {\"grounded\": true/false, \"answer\": \"...\"}.\n\n"
+        f"FACTS: {json.dumps(facts)}\n"
+        f"QUESTION: {q}\n"
+    )
+    try:
+        resp = httpx.post(
+            f"{ollama_url.rstrip('/')}/api/generate",
+            json={"model": ollama_model, "prompt": prompt, "stream": False, "format": "json"},
+            timeout=8.0,
+        )
+        resp.raise_for_status()
+        raw = (resp.json().get("response") or "").strip()
+        data = json.loads(raw) if raw.startswith("{") else {}
+        if data.get("grounded") is not True:
+            return None
+        ans = re.sub(r"\s+", " ", str(data.get("answer") or "")).strip()
+        if not ans or any(bad in ans.lower() for bad in ("not provided", "cannot determine", "unknown", "n/a", "not mentioned")):
+            return None
+        return ans[:300]
+    except Exception:
+        return None
+
+
 def infer_screening_text_answer(
     question_text: str,
     profile: ResumeProfile,
     candidate: CandidateSettings,
     input_type: str = "text",
+    use_ollama: bool = False,
+    ollama_url: str = "http://127.0.0.1:11434",
+    ollama_model: str = "llama3.2",
+    llm_audit_log: Optional[List[str]] = None,
 ) -> Optional[str]:
     """Return a truthful factual text/numeric answer for a screening question prompt."""
     q = re.sub(r"\s+", " ", (question_text or "").lower()).strip()
@@ -734,6 +804,19 @@ def infer_screening_text_answer(
 
     if input_type == "number" or any(k in q for k in ("whole number", "numeric", "number between", "0 and 99", "0-99")):
         return exp_years
+
+    if use_ollama and q:
+        ans = query_grounded_ollama_answer(
+            question_text,
+            profile,
+            candidate,
+            ollama_url=ollama_url,
+            ollama_model=ollama_model,
+        )
+        if ans and llm_audit_log is not None:
+            clean_q = re.sub(r"\s+", " ", (question_text or "").strip())
+            llm_audit_log.append(f"{clean_q[:55]} => {ans[:70]}")
+        return ans
 
     return None
 
@@ -935,6 +1018,8 @@ def _fill_modal_step_fields(
     resume_path: Optional[Path],
     action_ms: int,
     scope_selectors: Optional[Tuple[str, ...]] = None,
+    automation: Optional[AutomationSettings] = None,
+    llm_audit_log: Optional[List[str]] = None,
 ) -> bool:
     """Fill contact details, screening questions, dropdowns, radios, checkboxes, chatbot, and resume."""
     filled = False
@@ -990,7 +1075,17 @@ def _fill_modal_step_fields(
                     continue
                 itype = (inp.get_attribute("type") or "text").lower()
                 prompt = _extract_question_prompt(page, inp)
-                ans = infer_screening_text_answer(prompt, profile, candidate, input_type=itype)
+                use_llm = bool(automation and automation.use_ollama_scoring)
+                ans = infer_screening_text_answer(
+                    prompt,
+                    profile,
+                    candidate,
+                    input_type=itype,
+                    use_ollama=use_llm,
+                    ollama_url=(automation.ollama_url if automation else "http://127.0.0.1:11434"),
+                    ollama_model=(automation.ollama_model if automation else "llama3.2"),
+                    llm_audit_log=llm_audit_log,
+                )
                 if not ans:
                     has_err = inp.evaluate(
                         """el => {
@@ -1376,9 +1471,25 @@ def run_smart_multi_step_apply(
         portal_id = spec_proxy_id
         easy_apply_selectors = ("button.jobs-apply-button:visible",)
 
+    llm_audit_log: List[str] = []
+
+    def _with_llm_notes(base_note: str) -> str:
+        if not llm_audit_log:
+            return base_note
+        return f"{base_note} | LLM QA: {'; '.join(llm_audit_log)}"
+
     for _step in range(12):
         _emit(f"Filling Step {_step + 1}", portal_name)
-        _fill_modal_step_fields(page, profile, c, resume_path, step_ms, scope_selectors=scope_selectors)
+        _fill_modal_step_fields(
+            page,
+            profile,
+            c,
+            resume_path,
+            step_ms,
+            scope_selectors=scope_selectors,
+            automation=cfg.automation,
+            llm_audit_log=llm_audit_log,
+        )
 
         try:
             modal = page.locator(".jobs-easy-apply-modal .jobs-easy-apply-content, .jobs-easy-apply-modal, .drawer-wrapper, [role='dialog']").first
@@ -1407,12 +1518,12 @@ def run_smart_multi_step_apply(
                 return (
                     ApplicationStatus.APPLIED,
                     f"{portal_name} Auto-Apply",
-                    f"{detail} ({resume_path.name if resume_path else 'profile'}).",
+                    _with_llm_notes(f"{detail} ({resume_path.name if resume_path else 'profile'})."),
                 )
             return (
                 ApplicationStatus.ACTION_NEEDED_FORM,
                 f"{portal_name} Submit Unconfirmed",
-                f"Clicked Submit on {portal_name}, not confirmed: {detail}",
+                _with_llm_notes(f"Clicked Submit on {portal_name}, not confirmed: {detail}"),
             )
 
         next_btn = page.locator(next_sel).first
@@ -1430,7 +1541,16 @@ def run_smart_multi_step_apply(
                 )
             err_detail = _collect_modal_error_details(page)
             if err_detail:
-                _fill_modal_step_fields(page, profile, c, resume_path, step_ms, scope_selectors=scope_selectors)
+                _fill_modal_step_fields(
+                    page,
+                    profile,
+                    c,
+                    resume_path,
+                    step_ms,
+                    scope_selectors=scope_selectors,
+                    automation=cfg.automation,
+                    llm_audit_log=llm_audit_log,
+                )
                 page.wait_for_timeout(max(500, step_ms // 2))
                 next_btn2 = page.locator(next_sel).first
                 if next_btn2.count() > 0:
@@ -1467,7 +1587,7 @@ def run_smart_multi_step_apply(
     return (
         ApplicationStatus.ACTION_NEEDED_FORM,
         f"{portal_name} Form Review",
-        reason,
+        _with_llm_notes(reason),
     )
 
 

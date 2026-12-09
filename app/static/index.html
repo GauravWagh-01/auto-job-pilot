@@ -1072,12 +1072,17 @@
                 <label class="field-label" for="cfg-cdp-url">Same-Browser CDP URL (Optional)</label>
                 <input type="text" id="cfg-cdp-url" placeholder="e.g. http://127.0.0.1:9222" />
               </div>
+              <div>
+                <label class="field-label" for="cfg-ollama-model">Local Ollama Model (Grounded QA)</label>
+                <input type="text" id="cfg-ollama-model" placeholder="llama3.2" />
+              </div>
             </div>
             <div class="check-row">
               <label class="check-item"><input type="checkbox" id="cfg-enabled" /> 24/7 Auto-Pilot Enabled</label>
               <label class="check-item"><input type="checkbox" id="cfg-auto-apply" /> ⚡ Auto Apply</label>
               <label class="check-item"><input type="checkbox" id="cfg-dry-run" /> Dry-Run Test Mode</label>
               <label class="check-item"><input type="checkbox" id="cfg-browser-apply" /> Smart Form Auto-Fill</label>
+              <label class="check-item"><input type="checkbox" id="cfg-use-ollama" /> Local Ollama Screening QA Fallback</label>
             </div>
             <div style="display:flex; justify-content:flex-end;">
               <button type="button" class="btn-primary" onclick="saveConfig()">💾 Save All Settings</button>
@@ -1572,6 +1577,8 @@
       document.getElementById("cfg-smtp-pass").value = e.smtp_password || e.imap_password || "";
       document.getElementById("cfg-browser-channel").value = a.browser_channel || "chromium";
       document.getElementById("cfg-cdp-url").value = a.cdp_url || "";
+      document.getElementById("cfg-ollama-model").value = a.ollama_model || "llama3.2";
+      document.getElementById("cfg-use-ollama").checked = !!a.use_ollama_scoring;
       document.getElementById("cfg-enabled").checked = !!a.enabled;
       document.getElementById("cfg-auto-apply").checked = a.auto_apply !== false;
       document.getElementById("cfg-dry-run").checked = !!a.dry_run;
@@ -1642,6 +1649,8 @@
             enable_browser_apply: document.getElementById("cfg-browser-apply").checked,
             browser_channel: document.getElementById("cfg-browser-channel").value,
             cdp_url: document.getElementById("cfg-cdp-url").value.trim(),
+            use_ollama_scoring: document.getElementById("cfg-use-ollama").checked,
+            ollama_model: document.getElementById("cfg-ollama-model").value.trim() || "llama3.2",
             resume_folder_path: document.getElementById("resume-folder-path").value.trim(),
             auto_sync_resume_folder: document.getElementById("auto-sync-folder").checked,
           }

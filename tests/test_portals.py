@@ -9,6 +9,7 @@ from app.portals.browser_portal import (
     infer_screening_text_answer,
     normalize_cookies,
     pick_select_option,
+    query_grounded_ollama_answer,
     resolve_profile_dir,
 )
 from app.portals.registry import PORTAL_REGISTRY, get_portal_spec
@@ -197,9 +198,69 @@ def test_stop_categories_capabilities_and_category_filtering(tmp_path: Path):
     assert "latex_engine" in caps
     assert "playwright_ready" in caps
 
-    deleted = route_map["/api/jobs/{job_id}/dismiss"]("stop-2")
+    del_endpoint = route_map["/api/jobs/{job_id}/dismiss"]
+    deleted = del_endpoint("stop-2")
     assert deleted["ok"] is True
     assert deleted["count"] == 1
+
+
+def test_grounded_ollama_screening_fallback(monkeypatch):
+    cand = CandidateSettings(full_name="Gaurav Wagh", email="g@example.com", location="Pune, India")
+    prof = ResumeProfile(
+        name="Gaurav Wagh",
+        skills=["Java", "Spring Boot", "PostgreSQL"],
+        summary="Built REST APIs with Java and Spring Boot.",
+    )
+
+    class _FakeResp:
+        def __init__(self, payload: dict):
+            self._payload = payload
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"response": __import__("json").dumps(self._payload)}
+
+    # 1. Grounded answer succeeds & logs to audit list
+    monkeypatch.setattr(
+        "app.portals.browser_portal.httpx.post",
+        lambda *a, **kw: _FakeResp({"grounded": True, "answer": "Yes, I built production REST APIs in Java and Spring Boot."}),
+    )
+    audit = []
+    ans = infer_screening_text_answer(
+        "Describe your backend API project experience",
+        prof,
+        cand,
+        use_ollama=True,
+        llm_audit_log=audit,
+    )
+    assert ans == "Yes, I built production REST APIs in Java and Spring Boot."
+    assert len(audit) == 1
+    assert "Describe your backend API" in audit[0]
+
+    # 2. Ungrounded answer returns None (never fabricates credentials)
+    monkeypatch.setattr(
+        "app.portals.browser_portal.httpx.post",
+        lambda *a, **kw: _FakeResp({"grounded": False, "answer": ""}),
+    )
+    audit2 = []
+    ans2 = infer_screening_text_answer(
+        "What is your US Active Top Secret clearance ID?",
+        prof,
+        cand,
+        use_ollama=True,
+        llm_audit_log=audit2,
+    )
+    assert ans2 is None
+    assert audit2 == []
+
+    # 3. Ollama unreachable fails safe to None
+    def _boom(*a, **kw):
+        raise ConnectionError("Ollama down")
+
+    monkeypatch.setattr("app.portals.browser_portal.httpx.post", _boom)
+    assert query_grounded_ollama_answer("Any question?", prof, cand) is None
 
     norm = normalize_cookies([{"name": "li_at", "value": '"AQED123"', "domain": ".linkedin.com"}])
     assert norm[0]["value"] == "AQED123"

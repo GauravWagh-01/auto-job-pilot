@@ -9,10 +9,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Dict, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
-from app.config import AppConfig, CandidateSettings
+from app.config import AppConfig, AutomationSettings, CandidateSettings
 from app.models import ApplicationStatus, JobListing, ResumeProfile
 from app.portals.browser_portal import (
     _collect_modal_error_details,
@@ -225,6 +225,8 @@ def fill_ats_connector_fields(
     candidate: CandidateSettings,
     resume_path: Optional[Path],
     step_ms: int,
+    automation: Optional[AutomationSettings] = None,
+    llm_audit_log: Optional[List[str]] = None,
 ) -> bool:
     """Populate ATS-specific selectors then run shared screening/radio/select/checkbox completion."""
     filled = False
@@ -267,6 +269,8 @@ def fill_ats_connector_fields(
         resume_path,
         step_ms,
         scope_selectors=spec.scope_selectors,
+        automation=automation,
+        llm_audit_log=llm_audit_log,
     ):
         filled = True
 
@@ -389,10 +393,23 @@ def apply_with_ats_page(
     last_err = ""
     submit_joined = ", ".join(spec.submit_selectors)
     next_joined = ", ".join(spec.next_selectors)
+    llm_audit_log: List[str] = []
+
+    def _with_llm(note: str) -> str:
+        return f"{note} | LLM QA: {'; '.join(llm_audit_log)}" if llm_audit_log else note
 
     for _ in range(10):
         _emit(f"Filling {spec.name} Step {_ + 1}", job.title)
-        fill_ats_connector_fields(page, spec, profile, cfg.candidate, resume_path, step_ms)
+        fill_ats_connector_fields(
+            page,
+            spec,
+            profile,
+            cfg.candidate,
+            resume_path,
+            step_ms,
+            automation=cfg.automation,
+            llm_audit_log=llm_audit_log,
+        )
 
         submit_btn = page.locator(submit_joined).first if submit_joined else None
         if submit_btn and submit_btn.count() > 0 and submit_btn.is_visible():
@@ -414,14 +431,14 @@ def apply_with_ats_page(
                 return (
                     ApplicationStatus.APPLIED,
                     f"{spec.name} Auto-Apply",
-                    f"Confirmed application submission on {spec.name} ({resume_path.name if resume_path else 'profile'}).",
+                    _with_llm(f"Confirmed application submission on {spec.name} ({resume_path.name if resume_path else 'profile'})."),
                 )
             err = _collect_modal_error_details(page)
             _done()
             return (
                 ApplicationStatus.ACTION_NEEDED_FORM,
                 f"{spec.name} Submit Unconfirmed",
-                f"Clicked Submit on {spec.name}, not confirmed: {err or 'please verify required fields on Apply URL.'}",
+                _with_llm(f"Clicked Submit on {spec.name}, not confirmed: {err or 'please verify required fields on Apply URL.'}"),
             )
 
         next_btn = page.locator(next_joined).first if next_joined else None
@@ -464,7 +481,7 @@ def apply_with_ats_page(
     return (
         ApplicationStatus.ACTION_NEEDED_FORM,
         f"{spec.name} Form Review",
-        f"Pending on {spec.name}: {last_err or 'custom employer questions require review.'}",
+        _with_llm(f"Pending on {spec.name}: {last_err or 'custom employer questions require review.'}"),
     )
 
 
