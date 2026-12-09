@@ -1,0 +1,2094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auto Job Pilot — 24/7 Automated Job Search, Smart Apply &amp; Excel Tracker</title>
+  <meta name="description" content="Auto Job Pilot automatically searches jobs matching your resume or resume folder, tailors LaTeX resumes to PDF per job description, auto-applies across LinkedIn, Naukri, Indeed, and ATS sites, categorizes stopped applications, tracks email replies, and saves live Excel reports 24/7." />
+  <meta name="keywords" content="automated job search, auto apply jobs, resume matcher, LaTeX resume PDF generator, job application Excel tracker, Naukri LinkedIn Indeed automation" />
+  <meta name="author" content="Auto Job Pilot" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#090d16" />
+  <link rel="canonical" href="http://127.0.0.1:8765/" />
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg" />
+
+  <!-- Open Graph & Social Meta -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Auto Job Pilot — 24/7 Automated Job Search &amp; Excel Application Tracker" />
+  <meta property="og:description" content="Upload your resume or resume folder, tailor LaTeX resumes per JD, auto-apply across portals, categorize stopped jobs, and track every application in Excel automatically." />
+  <meta property="og:url" content="http://127.0.0.1:8765/" />
+  <meta property="og:image" content="/static/logo.svg" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Auto Job Pilot — 24/7 Career Automation" />
+  <meta name="twitter:description" content="Automated resume matching, JD-tailored LaTeX PDF generation, cross-platform auto-apply, and live Excel job tracking." />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Auto Job Pilot",
+    "applicationCategory": "BusinessApplication",
+    "operatingSystem": "Windows",
+    "description": "Automated resume-based job search, multi-profile LaTeX-to-PDF tailoring, cross-platform Easy Apply, stop-reason categorization, email status tracking, and Excel reporting.",
+    "url": "http://127.0.0.1:8765/"
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #080c15;
+      --sidebar: #0d1321;
+      --surface: #121b2e;
+      --surface-2: #19243c;
+      --border: #253350;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --accent-2: #6366f1;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a855f7;
+      --radius: 12px;
+      --space-1: 6px;
+      --space-2: 10px;
+      --space-3: 16px;
+      --space-4: 22px;
+      --space-5: 28px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      overflow: hidden;
+      font-size: 15px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 8px;
+      background: var(--accent);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      z-index: 999;
+      text-decoration: none;
+    }
+    .skip-link:focus { left: 12px; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* Sidebar */
+    .sidebar {
+      width: 268px;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: var(--space-3) var(--space-2);
+      flex-shrink: 0;
+      transition: width 0.2s ease, transform 0.2s ease;
+      overflow-y: auto;
+      z-index: 40;
+    }
+    body.sidebar-collapsed .sidebar { width: 78px; padding: var(--space-3) 8px; }
+    body.sidebar-collapsed .brand-text,
+    body.sidebar-collapsed .nav-label,
+    body.sidebar-collapsed .nav-group-title,
+    body.sidebar-collapsed .nav-badge,
+    body.sidebar-collapsed .sidebar-footer-text { display: none; }
+    body.sidebar-collapsed .brand { justify-content: center; padding-left: 0; padding-right: 0; }
+    body.sidebar-collapsed .nav-item { justify-content: center; padding: 10px; }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 4px 8px var(--space-3);
+      border-bottom: 1px solid var(--border);
+      margin-bottom: var(--space-2);
+      text-decoration: none;
+      color: inherit;
+    }
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      flex-shrink: 0;
+      box-shadow: 0 4px 14px rgba(59,130,246,0.35);
+    }
+    .brand-title { font-weight: 700; font-size: 15.5px; line-height: 1.25; }
+    .brand-sub { font-size: 12px; color: var(--muted); }
+
+    .nav { display: flex; flex-direction: column; gap: 3px; flex: 1; }
+    .nav-group-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #64748b;
+      padding: 12px 10px 4px;
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 11px;
+      min-height: 40px;
+      border-radius: 9px;
+      color: var(--muted);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 13.5px;
+      border: 1px solid transparent;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+    .nav-item-main { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .nav-item:hover { background: var(--surface); color: var(--text); }
+    .nav-item.active {
+      background: linear-gradient(90deg, rgba(59,130,246,0.22), rgba(99,102,241,0.12));
+      color: #fff;
+      border-color: rgba(59,130,246,0.48);
+    }
+    .nav-badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .nav-badge.warn { background: rgba(245,158,11,0.18); color: #fbbf24; }
+    .nav-item.active .nav-badge { background: var(--accent); color: #fff; }
+
+    .sidebar-footer {
+      border-top: 1px solid var(--border);
+      padding-top: var(--space-2);
+      margin-top: var(--space-2);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .status-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 7px;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      vertical-align: middle;
+    }
+    .status-dot.paused { background: var(--amber); box-shadow: none; }
+    .status-dot.busy { background: #60a5fa; box-shadow: 0 0 10px #60a5fa; animation: pulseDot 1s infinite ease-in-out; }
+    @keyframes pulseDot { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.35); opacity: 0.65; } }
+
+    /* Workspace & Dynamic Top Navbar */
+    .workspace {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      height: 100vh;
+    }
+    .topbar {
+      min-height: 66px;
+      padding: var(--space-2) var(--space-4);
+      border-bottom: 1px solid var(--border);
+      background: rgba(13, 19, 33, 0.94);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .page-title { font-size: 1.15rem; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .live-pill.running { border-color: rgba(59,130,246,0.55); color: #93c5fd; background: rgba(59,130,246,0.12); }
+
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .global-search {
+      width: 210px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 13px;
+    }
+
+    .content {
+      flex: 1;
+      overflow-y: auto;
+      padding: var(--space-4);
+      scroll-behavior: smooth;
+    }
+    .tab-pane { display: none; max-width: 1260px; margin: 0 auto; animation: fadeIn 0.16s ease; }
+    .tab-pane.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .section-intro {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      margin-bottom: var(--space-3);
+      padding: var(--space-3);
+      border-radius: var(--radius);
+      background: linear-gradient(135deg, rgba(59,130,246,0.12), rgba(99,102,241,0.06));
+      border: 1px solid rgba(59,130,246,0.28);
+    }
+
+    h2 { font-size: 1.05rem; font-weight: 700; margin: 0; line-height: 1.35; }
+    h3 { font-size: 0.96rem; font-weight: 700; margin: 0 0 var(--space-1); }
+    p { margin: 0 0 var(--space-2); max-width: 72ch; }
+    .muted { color: var(--muted); font-size: 13px; }
+
+    button, .btn {
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 8px 14px;
+      min-height: 36px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+      font-family: inherit;
+    }
+    button:active, .btn:active { transform: translateY(1px); }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+    .btn-secondary:hover { background: #22304d; }
+    .btn-green { background: #059669; color: #fff; }
+    .btn-green:hover { background: #047857; }
+    .btn-amber { background: #b45309; color: #fff; }
+    .btn-amber:hover { background: #92400e; }
+    .btn-sm { padding: 5px 10px; min-height: 30px; font-size: 12.5px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: var(--space-3);
+      margin-bottom: var(--space-3);
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      margin-bottom: var(--space-2);
+      flex-wrap: wrap;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: var(--space-2);
+      margin-bottom: var(--space-3);
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: var(--space-3);
+    }
+    .kpi-label { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-val { font-size: 1.6rem; font-weight: 700; margin-top: 5px; line-height: 1.2; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-2); }
+
+    label.field-label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+    input[type="text"], input[type="email"], input[type="password"], input[type="number"], select, textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 13.5px;
+      font-family: inherit;
+    }
+    .check-row { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-2) 0; }
+    .check-item { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; font-size: 13.5px; }
+
+    .checklist { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--space-2); }
+    .step-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: var(--space-2);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+    .step-box.done { border-color: rgba(16,185,129,0.45); background: rgba(16,185,129,0.07); }
+    .step-title { font-weight: 600; font-size: 13.5px; }
+
+    .cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: var(--space-2); margin-bottom: var(--space-3); }
+    .cat-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: var(--space-2) var(--space-3);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .cat-card:hover { border-color: var(--accent); background: rgba(59,130,246,0.06); }
+    .cat-card.selected { border-color: var(--amber); background: rgba(245,158,11,0.1); }
+    .cat-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+
+    .pill {
+      display: inline-block;
+      background: var(--surface-2);
+      color: #93c5fd;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 11.5px;
+      margin: 2px 4px 2px 0;
+    }
+    .badge {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .b-ok { background: rgba(16,185,129,0.16); color: #34d399; }
+    .b-warn { background: rgba(245,158,11,0.16); color: #fbbf24; }
+    .b-info { background: rgba(59,130,246,0.18); color: #60a5fa; }
+    .b-err { background: rgba(239,68,68,0.18); color: #f87171; }
+    .b-muted { background: rgba(148,163,184,0.18); color: #cbd5e1; }
+
+    .filter-bar { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; margin-bottom: var(--space-3); }
+    .portals-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(295px, 1fr)); gap: var(--space-2); }
+    .portal-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: var(--space-3);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .portal-card.enabled { border-color: rgba(59,130,246,0.65); }
+    .portal-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .portal-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+
+    .table-wrap { border: 1px solid var(--border); border-radius: 10px; overflow: auto; max-height: 580px; }
+    table { width: 100%; min-width: 920px; border-collapse: collapse; font-size: 13.5px; }
+    th, td { padding: 11px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { background: var(--sidebar); color: var(--muted); font-weight: 600; position: sticky; top: 0; z-index: 2; }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+
+    .logs-box {
+      background: #050811;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: var(--space-3);
+      font-family: Consolas, monospace;
+      font-size: 12.5px;
+      color: #a7f3d0;
+      max-height: 460px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+
+    .app-footer {
+      max-width: 1260px;
+      margin: var(--space-4) auto 0;
+      padding-top: var(--space-3);
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-2);
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+    .footer-links { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+    .footer-links a { color: var(--muted); text-decoration: none; }
+    .footer-links a:hover { color: var(--text); text-decoration: underline; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: var(--space-3);
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      max-width: 520px;
+      width: 100%;
+      padding: var(--space-4);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--surface-2);
+      border: 1px solid var(--accent);
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: 10px;
+      display: none;
+      z-index: 200;
+      max-width: 440px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+    }
+
+    .mobile-menu-btn { display: none; }
+    @media (max-width: 980px) {
+      body { flex-direction: column; overflow: auto; }
+      .mobile-menu-btn { display: inline-flex; }
+      .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        transform: translateX(-100%);
+        width: 270px !important;
+      }
+      body.mobile-nav-open .sidebar { transform: translateX(0); }
+      .workspace { height: auto; }
+      .grid-2 { grid-template-columns: 1fr; }
+      .content { padding: var(--space-3); }
+    }
+    @media (max-width: 640px) {
+      .topbar { padding: var(--space-2) var(--space-3); }
+      .global-search { width: 100%; order: 3; }
+      .top-actions { width: 100%; }
+      .top-actions button, .top-actions .btn { flex: 1 1 calc(50% - 6px); min-height: 42px; font-size: 13px; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .portals-grid { grid-template-columns: 1fr; }
+      .content { padding: var(--space-2); }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <!-- Primary Grouped Sidebar -->
+  <aside class="sidebar" id="sidebar" aria-label="Primary Sidebar Navigation">
+    <a class="brand" href="#overview" onclick="switchTab('overview')">
+      <img class="brand-logo" src="/static/logo.svg" width="38" height="38" alt="Auto Job Pilot logo" />
+      <div class="brand-text">
+        <div class="brand-title">Auto Job Pilot</div>
+        <div class="brand-sub">24/7 Career Automation</div>
+      </div>
+    </a>
+
+    <nav class="nav" aria-label="Independent Functional Sections">
+      <div class="nav-group-title">Monitor</div>
+      <a class="nav-item active" href="#overview" data-tab="overview" onclick="switchTab('overview')">
+        <span class="nav-item-main"><span>📊</span><span class="nav-label">Command Overview</span></span>
+      </a>
+      <a class="nav-item" href="#engine" data-tab="engine" onclick="switchTab('engine')">
+        <span class="nav-item-main"><span>🚀</span><span class="nav-label">Search &amp; Apply Engine</span></span>
+      </a>
+
+      <div class="nav-group-title">Prepare Resumes</div>
+      <a class="nav-item" href="#resumes" data-tab="resumes" onclick="switchTab('resumes')">
+        <span class="nav-item-main"><span>📄</span><span class="nav-label">Resumes &amp; Folder</span></span>
+        <span class="nav-badge" id="nav-profiles-count">0</span>
+      </a>
+      <a class="nav-item" href="#latex" data-tab="latex" onclick="switchTab('latex')">
+        <span class="nav-item-main"><span>🧪</span><span class="nav-label">LaTeX PDF Studio</span></span>
+      </a>
+
+      <div class="nav-group-title">Connect &amp; Track</div>
+      <a class="nav-item" href="#portals" data-tab="portals" onclick="switchTab('portals')">
+        <span class="nav-item-main"><span>🌐</span><span class="nav-label">Job Portals</span></span>
+        <span class="nav-badge" id="nav-portals-count">0</span>
+      </a>
+      <a class="nav-item" href="#stopped" data-tab="stopped" onclick="switchTab('stopped')">
+        <span class="nav-item-main"><span>⚠</span><span class="nav-label">Stopped Categories</span></span>
+        <span class="nav-badge warn" id="nav-stopped-count">0</span>
+      </a>
+      <a class="nav-item" href="#tracker" data-tab="tracker" onclick="switchTab('tracker')">
+        <span class="nav-item-main"><span>📋</span><span class="nav-label">Excel Tracker</span></span>
+        <span class="nav-badge" id="nav-jobs-count">0</span>
+      </a>
+
+      <div class="nav-group-title">System</div>
+      <a class="nav-item" href="#settings" data-tab="settings" onclick="switchTab('settings')">
+        <span class="nav-item-main"><span>⚙</span><span class="nav-label">Settings &amp; Screening</span></span>
+      </a>
+      <a class="nav-item" href="#logs" data-tab="logs" onclick="switchTab('logs')">
+        <span class="nav-item-main"><span>🖥</span><span class="nav-label">Logs &amp; Health</span></span>
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div>
+        <span class="status-dot" id="sidebar-dot" aria-hidden="true"></span>
+        <strong class="sidebar-footer-text" id="sidebar-status">Active 24/7</strong>
+      </div>
+      <div class="sidebar-footer-text" style="margin-top:4px;">Starts automatically with Windows</div>
+    </div>
+  </aside>
+
+  <!-- Workspace -->
+  <div class="workspace">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="btn-secondary btn-sm" onclick="toggleSidebar()" title="Collapse / expand sidebar" aria-label="Toggle sidebar">☰</button>
+        <h1 class="page-title" id="topbar-title">Command Overview</h1>
+        <span class="live-pill" id="cycle-live-pill">
+          <span class="status-dot" id="topbar-dot" aria-hidden="true"></span>
+          <span id="cycle-live-text">Idle · 24/7 Ready</span>
+        </span>
+      </div>
+
+      <div class="top-actions" role="toolbar" aria-label="Quick Automation Actions">
+        <input type="text" class="global-search" id="global-job-search" aria-label="Quick search tracked jobs" placeholder="Quick search jobs (Press /)..." oninput="onGlobalSearch(this.value)" />
+        <button type="button" class="btn-green" id="top-auto-apply-btn" onclick="toggleAutoApply()">⚡ Auto Apply: ON</button>
+        <button type="button" class="btn-primary" onclick="runNow()">▶ Run Cycle</button>
+        <button type="button" class="btn-secondary" onclick="syncEmail()">✉ Sync Inbox</button>
+        <button type="button" class="btn-secondary" onclick="openExcelLocal()">📂 Excel</button>
+        <a class="btn btn-secondary" href="/api/excel/download" download>⬇ .xlsx</a>
+      </div>
+    </header>
+
+    <main class="content" id="main-content" tabindex="-1">
+
+      <!-- 1. COMMAND OVERVIEW -->
+      <section class="tab-pane active" id="tab-overview" aria-labelledby="overview-heading">
+        <h2 id="overview-heading" style="position:absolute;left:-9999px;">Overview Summary</h2>
+
+        <div class="kpi-grid" role="region" aria-label="Key Metrics">
+          <article class="kpi">
+            <div class="kpi-label">Automation Status</div>
+            <div class="kpi-val" id="stat-scheduler" style="font-size:1.2rem;">—</div>
+          </article>
+          <article class="kpi">
+            <div class="kpi-label">Total Jobs Tracked</div>
+            <div class="kpi-val" id="stat-total">0</div>
+          </article>
+          <article class="kpi">
+            <div class="kpi-label">Applied / Confirmed</div>
+            <div class="kpi-val" id="stat-applied" style="color:var(--green)">0</div>
+          </article>
+          <article class="kpi">
+            <div class="kpi-label">Interviews / Offers</div>
+            <div class="kpi-val" id="stat-interviews" style="color:#60a5fa">0</div>
+          </article>
+          <article class="kpi">
+            <div class="kpi-label">Stopped / Action Needed</div>
+            <div class="kpi-val" id="stat-action" style="color:var(--amber)">0</div>
+          </article>
+        </div>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Stop-Reason Categories (Why Applications Paused)</h2>
+            <a class="btn btn-secondary btn-sm" href="#stopped" onclick="switchTab('stopped')">Manage Stopped Queue →</a>
+          </div>
+          <div class="cat-grid" id="overview-stop-categories">
+            <div class="muted">No stopped applications right now.</div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Quick Setup Checklist</h2>
+            <span class="muted" id="setup-progress-text">Checking setup...</span>
+          </div>
+          <div class="checklist" id="setup-checklist"></div>
+        </article>
+
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-header">
+              <h2>Recent Applications</h2>
+              <a class="btn btn-secondary btn-sm" href="#tracker" onclick="switchTab('tracker')">Full Tracker →</a>
+            </div>
+            <div id="overview-recent-jobs" class="muted">No applications recorded yet.</div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <h2>Latest Background Activity</h2>
+              <a class="btn btn-secondary btn-sm" href="#logs" onclick="switchTab('logs')">Full Logs →</a>
+            </div>
+            <div class="logs-box" id="overview-logs" style="max-height:240px;">Waiting for activity...</div>
+          </article>
+        </div>
+      </section>
+
+      <!-- 2. INDEPENDENT SECTION: SEARCH & AUTO-APPLY ENGINE -->
+      <section class="tab-pane" id="tab-engine" aria-labelledby="engine-heading">
+        <div class="section-intro">
+          <div>
+            <h2 id="engine-heading">Search &amp; Auto-Apply Pipeline Engine</h2>
+            <p class="muted" style="margin:4px 0 0;">Controls what the bot is doing right now: scanning job portals, scoring matches across your resume profiles, and running multi-step Easy Apply.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn-primary" onclick="runNow()">▶ Run Search &amp; Apply Now</button>
+            <button type="button" class="btn-amber" onclick="applyPendingJobs()">⚡ Retry Pending Queue</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <article class="kpi">
+            <div class="kpi-label">Last Cycle Fetched</div>
+            <div class="kpi-val" id="eng-fetched">0</div>
+          </article>
+          <article class="kpi">
+            <div class="kpi-label">Matched Threshold</div>
+            <div class="kpi-val" id="eng-matched">0</div>
+          </article>
+          <article class="kpi">
+            <div class="kpi-label">Submitted / Applied</div>
+            <div class="kpi-val" id="eng-applied" style="color:var(--green)">0</div>
+          </article>
+          <article class="kpi">
+            <div class="kpi-label">Stopped / Paused</div>
+            <div class="kpi-val" id="eng-action" style="color:var(--amber)">0</div>
+          </article>
+        </div>
+
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-header">
+              <h3>Active Search Sources</h3>
+              <a class="btn btn-secondary btn-sm" href="#portals" onclick="switchTab('portals')">Configure Portals</a>
+            </div>
+            <div id="engine-sources-list" class="muted">Loading sources...</div>
+            <hr style="border:0; border-top:1px solid var(--border); margin:14px 0;" />
+            <h3>Last Cycle Notes &amp; Source Warnings</h3>
+            <div id="engine-errors" class="muted">No source warnings in the last cycle.</div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <h3>Quick Execution Mode</h3>
+              <span class="badge b-info" id="eng-mode-badge">—</span>
+            </div>
+            <p class="muted">Switch how the background scheduler behaves every cycle without leaving this screen:</p>
+            <div style="display:flex; flex-direction:column; gap:10px; margin-top:10px;">
+              <label class="check-item"><input type="checkbox" id="eng-enabled" onchange="quickSaveEngine()" /> Enable 24/7 Scheduled Cycles</label>
+              <label class="check-item"><input type="checkbox" id="eng-auto-apply" onchange="quickSaveEngine()" /> Auto-Submit Applications Automatically</label>
+              <label class="check-item"><input type="checkbox" id="eng-dry-run" onchange="quickSaveEngine()" /> Dry-Run Simulation Only (Safe Testing)</label>
+              <label class="check-item"><input type="checkbox" id="eng-browser-apply" onchange="quickSaveEngine()" /> Run Cross-Platform Form &amp; Screening Engine</label>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- 3. INDEPENDENT SECTION: RESUMES & FOLDER AUTO-PROFILE -->
+      <section class="tab-pane" id="tab-resumes" aria-labelledby="resumes-heading">
+        <div class="section-intro">
+          <div>
+            <h2 id="resumes-heading">Resumes &amp; Multi-Profile Folder</h2>
+            <p class="muted" style="margin:4px 0 0;">Upload your primary resume or point to a folder of role-specific resumes. Each matched job automatically picks your highest-scoring resume.</p>
+          </div>
+          <a class="btn btn-primary btn-sm" href="#latex" onclick="switchTab('latex')">Open LaTeX PDF Studio →</a>
+        </div>
+
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-header"><h3>Default Resume (PDF / DOCX / TXT)</h3></div>
+            <div style="display:flex; gap:8px; align-items:center; margin-bottom:12px; flex-wrap:wrap;">
+              <input type="file" id="resume-file" accept=".pdf,.docx,.txt,.md" aria-label="Upload default resume file" style="flex:1;" />
+              <button type="button" class="btn-primary" onclick="uploadResume()">Upload</button>
+            </div>
+            <div id="resume-info" class="muted">Loading resume profile...</div>
+          </article>
+
+          <article class="card">
+            <div class="card-header"><h3>Resume Folder (Auto-Profile All Resumes)</h3></div>
+            <p class="muted">Scan a folder of resumes (<code>.pdf</code>, <code>.docx</code>, <code>.txt</code>, <code>.tex</code>) to build multi-profile targeting.</p>
+            <div style="display:flex; gap:8px; align-items:center; margin-bottom:10px; flex-wrap:wrap;">
+              <input type="text" id="resume-folder-path" aria-label="Resume folder path" placeholder="e.g. C:\Users\gaura\Documents\Resumes" style="flex:1;" />
+              <button type="button" class="btn-primary" onclick="syncResumeFolder()">🔄 Scan Folder</button>
+            </div>
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+              <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                📁 Pick Local Folder
+                <input type="file" id="resume-folder-picker" webkitdirectory directory multiple style="display:none;" onchange="uploadResumeFolder()" />
+              </label>
+              <label class="check-item" style="font-size:12.5px;">
+                <input type="checkbox" id="auto-sync-folder" checked /> Auto-sync before every cycle
+              </label>
+            </div>
+          </article>
+        </div>
+
+        <article class="card">
+          <div class="card-header">
+            <h3>Active &amp; Paused Resume Profiles</h3>
+            <button type="button" class="btn-primary btn-sm" onclick="clearProfileForm(); switchTab('latex');">+ Create LaTeX Profile</button>
+          </div>
+          <div id="profiles-list" class="portals-grid"></div>
+        </article>
+      </section>
+
+      <!-- 4. INDEPENDENT SECTION: LATEX JD-TAILOR & PDF STUDIO -->
+      <section class="tab-pane" id="tab-latex" aria-labelledby="latex-heading">
+        <div class="section-intro">
+          <div>
+            <h2 id="latex-heading">LaTeX Resume Tailor &amp; PDF Compiler Studio</h2>
+            <p class="muted" style="margin:4px 0 0;">Maintain LaTeX templates that automatically inject matching JD skills &amp; compile to clean PDF before applying.</p>
+          </div>
+          <span class="badge b-info" id="latex-compiler-badge">PDF Engine: —</span>
+        </div>
+
+        <article class="card">
+          <div class="form-grid" style="margin-bottom:10px;">
+            <div>
+              <label class="field-label" for="prof-name">Profile Name *</label>
+              <input type="text" id="prof-name" placeholder="e.g. Java Backend Developer" />
+              <input type="hidden" id="prof-id" />
+            </div>
+            <div>
+              <label class="field-label" for="prof-roles">Target Roles (comma-separated)</label>
+              <input type="text" id="prof-roles" placeholder="Java Developer, Backend Engineer" />
+            </div>
+            <div>
+              <label class="field-label" for="prof-skills">Extra Skills (comma-separated)</label>
+              <input type="text" id="prof-skills" placeholder="Spring Boot, PostgreSQL, Docker" />
+            </div>
+          </div>
+          <div class="check-row">
+            <label class="check-item"><input type="checkbox" id="prof-active" checked /> Profile Active</label>
+            <label class="check-item"><input type="checkbox" id="prof-tailor" checked /> Auto-modify LaTeX per JD &amp; submit as PDF</label>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <label class="field-label" for="prof-latex" style="margin:0;">LaTeX Resume Source Code</label>
+            <button type="button" class="btn-secondary btn-sm" onclick="loadSampleLatex()">Load Sample LaTeX</button>
+          </div>
+          <textarea id="prof-latex" rows="16" style="font-family:Consolas, monospace; font-size:12.5px;" placeholder="\documentclass{article}..."></textarea>
+          <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn-primary" onclick="saveProfileSlot()">💾 Save Profile</button>
+            <button type="button" class="btn-green" onclick="previewTailoredPdf()">📄 Preview Tailored PDF</button>
+            <button type="button" class="btn-secondary" onclick="clearProfileForm()">Reset Form</button>
+          </div>
+        </article>
+      </section>
+
+      <!-- 5. INDEPENDENT SECTION: JOB PORTALS & AUTHENTICATION -->
+      <section class="tab-pane" id="tab-portals" aria-labelledby="portals-heading">
+        <div class="section-intro">
+          <div>
+            <h2 id="portals-heading">Job Websites &amp; Direct Session Login</h2>
+            <p class="muted" style="margin:4px 0 0;">All login portals share the smart multi-step screening engine. Use CDP mode (<code>scripts/launch_same_browser_cdp.bat</code>) or Shared Tab for seamless login.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn-secondary" onclick="verifyAllPortals()">✓ Verify Sessions</button>
+            <button type="button" class="btn-primary" onclick="openCustomPortalModal()">➕ Add Custom Website</button>
+          </div>
+        </div>
+
+        <article class="card">
+          <div class="filter-bar">
+            <input type="text" id="portal-search" aria-label="Search job portals" placeholder="Search portals (LinkedIn, Naukri, Indeed...)" style="max-width:280px;" oninput="renderPortals()" />
+            <select id="portal-filter" aria-label="Filter portals" style="max-width:190px;" onchange="renderPortals()">
+              <option value="ALL">All Portals</option>
+              <option value="ENABLED">Enabled Only</option>
+              <option value="CONNECTED">Connected / Ready</option>
+              <option value="LOGIN">Login Portals</option>
+              <option value="API">Free Public APIs</option>
+            </select>
+          </div>
+
+          <div class="portals-grid" id="portals-grid"></div>
+        </article>
+      </section>
+
+      <!-- 6. INDEPENDENT SECTION: STOPPED & CATEGORIZED APPLICATIONS -->
+      <section class="tab-pane" id="tab-stopped" aria-labelledby="stopped-heading">
+        <div class="section-intro">
+          <div>
+            <h2 id="stopped-heading">Stopped Applications by Reason Category</h2>
+            <p class="muted" style="margin:4px 0 0;">Whenever an application pauses or stops for any reason, it is automatically placed into its category below for 1-click retry or manual completion.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn-primary btn-sm" id="retry-selected-cat-btn" onclick="retrySelectedCategory()">⚡ Retry Selected Category</button>
+            <button type="button" class="btn-secondary btn-sm" onclick="selectStopCategory('ALL')">Show All Stopped</button>
+          </div>
+        </div>
+
+        <div class="cat-grid" id="stopped-categories-grid"></div>
+
+        <article class="card">
+          <div class="card-header">
+            <h3 id="stopped-list-title">All Stopped / Paused Jobs</h3>
+            <input type="text" id="stopped-search" aria-label="Filter stopped jobs" placeholder="Filter by title, company, or reason..." style="max-width:260px;" oninput="renderStoppedTable()" />
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Job &amp; Company</th>
+                  <th scope="col">Category</th>
+                  <th scope="col">Exact Stop Reason</th>
+                  <th scope="col">Source &amp; Profile</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="stopped-tbody">
+                <tr><td colspan="5" class="muted">No stopped applications.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- 7. INDEPENDENT SECTION: EXCEL APPLICATIONS TRACKER -->
+      <section class="tab-pane" id="tab-tracker" aria-labelledby="tracker-heading">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 id="tracker-heading">Job Applications Excel Tracker</h2>
+              <div class="muted" id="excel-path-label">Saved automatically to job_applications.xlsx</div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <input type="text" id="job-search" aria-label="Search tracked applications" placeholder="Search title, company, notes..." style="width:200px;" oninput="renderJobsTable()" />
+              <select id="status-filter" aria-label="Filter by status" style="width:190px;" onchange="renderJobsTable()">
+                <option value="ALL">All Statuses</option>
+              </select>
+              <select id="category-filter" aria-label="Filter by stop category" style="width:190px;" onchange="renderJobsTable()">
+                <option value="ALL">All Stop Categories</option>
+              </select>
+              <button type="button" class="btn-primary btn-sm" onclick="applyPendingJobs()">⚡ Apply Pending</button>
+              <button type="button" class="btn-green btn-sm" onclick="openExcelLocal()">📂 Open Excel</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Job Title &amp; Company</th>
+                  <th scope="col">Source &amp; Profile</th>
+                  <th scope="col">Match</th>
+                  <th scope="col">Applied Date</th>
+                  <th scope="col">Expected Result</th>
+                  <th scope="col">Stop Category / Channel</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="jobs-tbody">
+                <tr><td colspan="8" class="muted">No applications tracked yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- 8. INDEPENDENT SECTION: SETTINGS & SCREENING ANSWERS -->
+      <section class="tab-pane" id="tab-settings" aria-labelledby="settings-heading">
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-header"><h2 id="settings-heading">Candidate &amp; Match Preferences</h2></div>
+            <div class="form-grid">
+              <div>
+                <label class="field-label" for="cfg-name">Full Name</label>
+                <input type="text" id="cfg-name" />
+              </div>
+              <div>
+                <label class="field-label" for="cfg-email">Candidate Email</label>
+                <input type="email" id="cfg-email" />
+              </div>
+              <div>
+                <label class="field-label" for="cfg-phone">Phone Number</label>
+                <input type="text" id="cfg-phone" />
+              </div>
+              <div>
+                <label class="field-label" for="cfg-location">Preferred Location</label>
+                <input type="text" id="cfg-location" placeholder="India / Remote" />
+              </div>
+              <div>
+                <label class="field-label" for="cfg-roles">Preferred Roles (comma-separated)</label>
+                <input type="text" id="cfg-roles" placeholder="Java Developer, Backend Engineer" />
+              </div>
+              <div>
+                <label class="field-label" for="cfg-skills">Extra Skills (comma-separated)</label>
+                <input type="text" id="cfg-skills" placeholder="Spring Boot, SQL, Docker" />
+              </div>
+              <div>
+                <label class="field-label" for="cfg-min-score">Minimum Match Score (%)</label>
+                <input type="number" id="cfg-min-score" min="0" max="100" />
+              </div>
+              <div>
+                <label class="field-label" for="cfg-max-day">Max Applications / Day</label>
+                <input type="number" id="cfg-max-day" min="1" max="200" />
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header"><h2>Screening Question Auto-Answers</h2></div>
+            <p class="muted">Used automatically by the cross-platform Easy Apply &amp; ATS form engine when portals ask screening questions.</p>
+            <div class="form-grid">
+              <div>
+                <label class="field-label" for="cfg-notice-days">Notice Period (Days, 0 = Immediate)</label>
+                <input type="number" id="cfg-notice-days" min="0" max="180" />
+              </div>
+              <div>
+                <label class="field-label" for="cfg-current-ctc">Current CTC (LPA)</label>
+                <input type="text" id="cfg-current-ctc" placeholder="0" />
+              </div>
+              <div>
+                <label class="field-label" for="cfg-expected-ctc">Expected CTC (LPA)</label>
+                <input type="text" id="cfg-expected-ctc" placeholder="5" />
+              </div>
+              <div>
+                <label class="field-label" for="cfg-linkedin-url">LinkedIn Profile URL</label>
+                <input type="text" id="cfg-linkedin-url" placeholder="https://www.linkedin.com/in/..." />
+              </div>
+              <div>
+                <label class="field-label" for="cfg-github-url">GitHub Profile URL</label>
+                <input type="text" id="cfg-github-url" placeholder="https://github.com/..." />
+              </div>
+            </div>
+            <div class="check-row">
+              <label class="check-item"><input type="checkbox" id="cfg-relocate" /> Willing to Relocate / Onsite</label>
+              <label class="check-item"><input type="checkbox" id="cfg-work-auth" /> Legally Authorized to Work</label>
+              <label class="check-item"><input type="checkbox" id="cfg-sponsorship" /> Requires Visa Sponsorship</label>
+            </div>
+          </article>
+        </div>
+
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-header"><h2>Gmail Auto-Apply &amp; Result Tracking</h2></div>
+            <p class="muted">Use a 16-character <strong>Gmail App Password</strong> to send email applications and automatically detect interview/offer/rejection replies.</p>
+            <div class="form-grid">
+              <div>
+                <label class="field-label" for="cfg-smtp-user">Gmail Address</label>
+                <input type="email" id="cfg-smtp-user" placeholder="you@gmail.com" />
+              </div>
+              <div>
+                <label class="field-label" for="cfg-smtp-pass">Gmail App Password</label>
+                <input type="password" id="cfg-smtp-pass" placeholder="16-char App Password" />
+              </div>
+            </div>
+            <div class="check-row">
+              <label class="check-item"><input type="checkbox" id="cfg-smtp-enabled" /> Enable Email Auto-Apply</label>
+              <label class="check-item"><input type="checkbox" id="cfg-imap-enabled" /> Enable Inbox Result Tracking</label>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header"><h2>24/7 Schedule, Pacing &amp; Browser Engine</h2></div>
+            <div class="form-grid">
+              <div>
+                <label class="field-label" for="cfg-interval">Search Interval (minutes)</label>
+                <input type="number" id="cfg-interval" min="5" max="1440" />
+              </div>
+              <div>
+                <label class="field-label" for="cfg-result-days">Expected Result Days (Follow-up)</label>
+                <input type="number" id="cfg-result-days" min="1" max="60" />
+              </div>
+              <div>
+                <label class="field-label" for="cfg-apply-delay">Inter-Job Delay (seconds)</label>
+                <input type="number" id="cfg-apply-delay" min="0" max="30" step="0.5" />
+              </div>
+              <div>
+                <label class="field-label" for="cfg-action-delay">Form Step Delay (ms)</label>
+                <input type="number" id="cfg-action-delay" min="400" max="5000" step="100" />
+              </div>
+              <div>
+                <label class="field-label" for="cfg-browser-channel">Browser Engine</label>
+                <select id="cfg-browser-channel">
+                  <option value="chromium">Built-in Chromium (Shared Session)</option>
+                  <option value="msedge">Microsoft Edge</option>
+                  <option value="chrome">Google Chrome</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="cfg-cdp-url">Same-Browser CDP URL (Optional)</label>
+                <input type="text" id="cfg-cdp-url" placeholder="e.g. http://127.0.0.1:9222" />
+              </div>
+            </div>
+            <div class="check-row">
+              <label class="check-item"><input type="checkbox" id="cfg-enabled" /> 24/7 Auto-Pilot Enabled</label>
+              <label class="check-item"><input type="checkbox" id="cfg-auto-apply" /> ⚡ Auto Apply</label>
+              <label class="check-item"><input type="checkbox" id="cfg-dry-run" /> Dry-Run Test Mode</label>
+              <label class="check-item"><input type="checkbox" id="cfg-browser-apply" /> Smart Form Auto-Fill</label>
+            </div>
+            <div style="display:flex; justify-content:flex-end;">
+              <button type="button" class="btn-primary" onclick="saveConfig()">💾 Save All Settings</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- 9. INDEPENDENT SECTION: LOGS & SYSTEM HEALTH -->
+      <section class="tab-pane" id="tab-logs" aria-labelledby="logs-heading">
+        <article class="card">
+          <div class="card-header">
+            <h2 id="logs-heading">System Capabilities &amp; Runtime Health</h2>
+            <button type="button" class="btn-secondary btn-sm" onclick="loadCapabilities()">↻ Check Health</button>
+          </div>
+          <div class="kpi-grid" id="health-grid"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h3>24/7 Background Service Logs</h3>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <select id="log-filter" aria-label="Filter logs" style="width:170px;" onchange="renderLogs()">
+                <option value="ALL">All Logs</option>
+                <option value="APPLIED">Applied Only</option>
+                <option value="STOPPED">Stopped / Warnings</option>
+                <option value="SYNC">Search &amp; Folder Sync</option>
+              </select>
+              <button type="button" class="btn-secondary btn-sm" onclick="loadStatus()">↻ Refresh</button>
+            </div>
+          </div>
+          <div class="logs-box" id="logs-box">Waiting for activity...</div>
+        </article>
+      </section>
+
+      <footer class="app-footer">
+        <span>Auto Job Pilot 24/7 · Cross-Platform Smart Apply, Stop Categorization &amp; Excel Automation</span>
+        <nav class="footer-links" aria-label="Footer Quick Links">
+          <a href="#overview" onclick="switchTab('overview')">Overview</a>
+          <a href="#engine" onclick="switchTab('engine')">Engine</a>
+          <a href="#resumes" onclick="switchTab('resumes')">Resumes</a>
+          <a href="#latex" onclick="switchTab('latex')">LaTeX</a>
+          <a href="#portals" onclick="switchTab('portals')">Portals</a>
+          <a href="#stopped" onclick="switchTab('stopped')">Stopped Queue</a>
+          <a href="#tracker" onclick="switchTab('tracker')">Excel Tracker</a>
+          <a href="#settings" onclick="switchTab('settings')">Settings</a>
+        </nav>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Cookie Import Modal -->
+  <div class="modal-backdrop" id="cookie-modal" role="dialog" aria-modal="true" aria-labelledby="cookie-modal-title">
+    <div class="modal">
+      <div class="card-header">
+        <h3 id="cookie-modal-title">Import Session Cookies</h3>
+        <button type="button" class="btn-secondary btn-sm" aria-label="Close cookie modal" onclick="closeModal('cookie-modal')">✕</button>
+      </div>
+      <p class="muted">Paste a <strong>full JSON cookie export</strong> (including <code>li_at</code>, <code>JSESSIONID</code>, <code>bcookie</code>, <code>bscookie</code>, <code>lidc</code>) from your browser — a lone <code>li_at</code> causes redirect loops on LinkedIn Jobs. Or use <strong>🔑 Shared Tab</strong> / <strong>CDP mode</strong>.</p>
+      <textarea id="cookie-json-input" rows="6" aria-label="Cookies JSON" placeholder='[{"name":"...","value":"...","domain":"..."}]'></textarea>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+        <button type="button" class="btn-secondary" onclick="closeModal('cookie-modal')">Cancel</button>
+        <button type="button" class="btn-green" onclick="submitImportCookies()">Import Cookies</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Portal Modal -->
+  <div class="modal-backdrop" id="custom-portal-modal" role="dialog" aria-modal="true" aria-labelledby="custom-portal-title">
+    <div class="modal">
+      <div class="card-header">
+        <h3 id="custom-portal-title">Add Custom Job Website</h3>
+        <button type="button" class="btn-secondary btn-sm" aria-label="Close custom website modal" onclick="closeModal('custom-portal-modal')">✕</button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <div>
+          <label class="field-label" for="cp-name">Website Name</label>
+          <input type="text" id="cp-name" placeholder="e.g. Hirist / Shine / TimesJobs" />
+        </div>
+        <div>
+          <label class="field-label" for="cp-login-url">Login Page URL</label>
+          <input type="text" id="cp-login-url" placeholder="https://example.com/login" />
+        </div>
+        <div>
+          <label class="field-label" for="cp-search-url">Search URL Template (use {query})</label>
+          <input type="text" id="cp-search-url" placeholder="https://example.com/jobs?q={query}" />
+        </div>
+        <div>
+          <label class="field-label" for="cp-login-via">Default Login Via</label>
+          <select id="cp-login-via">
+            <option value="browser_session">Browser Session (Recommended)</option>
+            <option value="google">Google Account</option>
+            <option value="credentials">Email &amp; Password</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+        <button type="button" class="btn-secondary" onclick="closeModal('custom-portal-modal')">Cancel</button>
+        <button type="button" class="btn-primary" onclick="addCustomPortal()">Add Website</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const TAB_TITLES = {
+      overview: "Command Overview",
+      engine: "Search & Auto-Apply Engine",
+      resumes: "Resumes & Multi-Profile Folder",
+      latex: "LaTeX Tailor & PDF Studio",
+      portals: "Job Portals & Session Login",
+      stopped: "Stopped Applications by Category",
+      tracker: "Excel Applications Tracker",
+      settings: "Settings & Screening Auto-Answers",
+      logs: "Logs & System Health"
+    };
+    const LOGIN_LABELS = {
+      browser_session: "Same Shared Browser (Google / OTP / 2FA)",
+      google: "Google Account (via Browser)",
+      linkedin: "LinkedIn Account (via Browser)",
+      credentials: "Email & Password",
+      none: "No Login Needed"
+    };
+    const CATEGORY_HINTS = {
+      "CAPTCHA / Security Gate": "Anti-bot / verification challenge appeared; complete once in browser.",
+      "Login / Session Expired": "Portal session expired or guest page loaded; sign in via Shared Tab or CDP.",
+      "Screening Questions / Form Review": "Employer asked custom screening fields or required manual step review.",
+      "Submit Unconfirmed": "Submit button was clicked, but confirmation banner/badge could not be verified.",
+      "External Company Site": "Redirected to an external ATS website requiring company-specific account or answers.",
+      "Job Closed / No Apply Button": "Listing expired or no active Apply CTA was present.",
+      "Browser / Network Error": "Browser launch, redirect loop, or page load timeout occurred.",
+      "Portal Busy / Daily Limit": "Shared browser lock was busy or daily limit paused execution.",
+      "Email / Browser Setup": "Playwright or Gmail SMTP settings need setup."
+    };
+
+    let allStatuses = [];
+    let jobsCache = [];
+    let categoryCountsCache = {};
+    let selectedStopCategory = "ALL";
+    let portalsCache = [];
+    let profilesCache = [];
+    let logsCache = [];
+    let sampleLatexCache = "";
+    let resumeUploaded = false;
+    let configCache = null;
+    let activeCookiePortalId = null;
+    let pollTimer = null;
+
+    function esc(s) {
+      return String(s || "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    }
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      setTimeout(() => { el.style.display = "none"; }, 3800);
+    }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, opts);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: res.statusText }));
+        throw new Error(err.detail || "Request failed");
+      }
+      return res.json();
+    }
+
+    function toggleSidebar() {
+      if (window.innerWidth <= 980) {
+        document.body.classList.toggle("mobile-nav-open");
+      } else {
+        document.body.classList.toggle("sidebar-collapsed");
+      }
+    }
+
+    function switchTab(tab) {
+      const valid = Object.prototype.hasOwnProperty.call(TAB_TITLES, tab) ? tab : "overview";
+      document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.tab === valid));
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === `tab-${valid}`));
+      document.getElementById("topbar-title").textContent = TAB_TITLES[valid];
+      document.body.classList.remove("mobile-nav-open");
+      if (window.location.hash !== `#${valid}`) history.replaceState(null, "", `#${valid}`);
+    }
+
+    window.addEventListener("hashchange", () => {
+      const h = window.location.hash.replace("#", "");
+      if (h) switchTab(h);
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        document.querySelectorAll(".modal-backdrop.open").forEach(m => m.classList.remove("open"));
+        document.body.classList.remove("mobile-nav-open");
+      } else if (e.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) {
+        e.preventDefault();
+        document.getElementById("global-job-search").focus();
+      }
+    });
+
+    function onGlobalSearch(val) {
+      document.getElementById("job-search").value = val;
+      if (val.trim()) switchTab("tracker");
+      renderJobsTable();
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+    function statusBadgeClass(status) {
+      if (status === "Offer Received" || status === "Interview Scheduled" || status === "Applied" || status === "Email Confirmed") return "b-ok";
+      if (status === "Rejected" || (status || "").includes("Browser / Network Error")) return "b-err";
+      if ((status || "").includes("Closed")) return "b-muted";
+      if ((status || "").startsWith("Action Needed") || (status || "").startsWith("Stopped") || status === "Follow-up Due") return "b-warn";
+      return "b-info";
+    }
+
+    function scheduleNextPoll(cycleBusy) {
+      if (pollTimer) clearTimeout(pollTimer);
+      pollTimer = setTimeout(async () => {
+        await Promise.all([loadStatus(), loadJobs()]);
+      }, cycleBusy ? 3000 : 18000);
+    }
+
+    async function loadStatus() {
+      const s = await api("/api/status");
+      const label = s.automation_enabled ? (s.dry_run ? "Test Mode (Dry Run)" : "Active 24/7") : "Paused";
+      const badge = document.getElementById("stat-scheduler");
+      badge.textContent = label;
+      badge.style.color = s.automation_enabled ? "var(--green)" : "var(--amber)";
+      document.getElementById("sidebar-status").textContent = label;
+
+      const dotClass = "status-dot " + (s.cycle_in_progress ? "busy" : (s.automation_enabled ? "" : "paused"));
+      document.getElementById("sidebar-dot").className = dotClass;
+      document.getElementById("topbar-dot").className = dotClass;
+      const livePill = document.getElementById("cycle-live-pill");
+      livePill.classList.toggle("running", !!s.cycle_in_progress);
+      document.getElementById("cycle-live-text").textContent = s.cycle_in_progress ? "Cycle Running Live..." : (s.automation_enabled ? "Idle · 24/7 Ready" : "Scheduler Paused");
+
+      const ls = s.last_summary || {};
+      document.getElementById("eng-fetched").textContent = ls.jobs_fetched || 0;
+      document.getElementById("eng-matched").textContent = ls.jobs_matched || 0;
+      document.getElementById("eng-applied").textContent = ls.jobs_applied || 0;
+      document.getElementById("eng-action").textContent = ls.jobs_action_needed || 0;
+      const errs = ls.errors || [];
+      document.getElementById("engine-errors").innerHTML = errs.length
+        ? errs.map(e => `<div style="margin-bottom:4px;">• ${esc(e)}</div>`).join("")
+        : `<span class="muted">No source warnings in the last cycle.</span>`;
+
+      logsCache = s.logs || [];
+      renderLogs();
+      document.getElementById("overview-logs").textContent = logsCache.slice(0, 12).join("\n") || "No logs yet.";
+      scheduleNextPoll(!!s.cycle_in_progress);
+    }
+
+    function renderLogs() {
+      const flt = document.getElementById("log-filter").value;
+      const rows = logsCache.filter(line => {
+        const l = line.toLowerCase();
+        if (flt === "APPLIED") return l.includes(": applied") || l.includes("submitted");
+        if (flt === "STOPPED") return l.includes("action needed") || l.includes("stopped") || l.includes("error") || l.includes("warning") || l.includes("note:");
+        if (flt === "SYNC") return l.includes("searching jobs") || l.includes("cycle done") || l.includes("folder synced");
+        return true;
+      });
+      document.getElementById("logs-box").textContent = rows.length ? rows.join("\n") : "No logs matching filter.";
+    }
+
+    async function loadCapabilities() {
+      const c = await api("/api/system/capabilities");
+      const items = [
+        ["Playwright Browser", c.playwright_ready ? "Ready" : "Missing", c.playwright_ready ? "var(--green)" : "var(--red)"],
+        ["LaTeX PDF Engine", c.latex_engine, "#60a5fa"],
+        ["CDP Same-Browser", c.cdp_configured ? (c.cdp_reachable ? "Connected" : "Configured (Closed)") : "Shared Session", c.cdp_reachable ? "var(--green)" : "var(--amber)"],
+        ["Gmail SMTP / IMAP", (c.smtp_ready || c.imap_ready) ? "Ready" : "Not Set", (c.smtp_ready || c.imap_ready) ? "var(--green)" : "var(--muted)"],
+        ["Active Profiles", c.active_profiles, "var(--text)"],
+        ["Connected Portals", `${c.connected_portals} / ${c.enabled_portals}`, "var(--green)"]
+      ];
+      document.getElementById("health-grid").innerHTML = items.map(([k, v, col]) => `
+        <article class="kpi">
+          <div class="kpi-label">${esc(k)}</div>
+          <div class="kpi-val" style="font-size:1.15rem; color:${col};">${esc(v)}</div>
+        </article>
+      `).join("");
+    }
+
+    function renderChecklist() {
+      const hasEmail = !!(configCache && configCache.email && configCache.email.smtp_user && configCache.email.smtp_enabled);
+      const enabledPortals = portalsCache.filter(p => p.enabled).length;
+      const connectedLoginPortals = portalsCache.filter(p => p.enabled && (!p.requires_login || p.session_saved)).length;
+      const hasResume = resumeUploaded || profilesCache.some(p => p.active);
+
+      const steps = [
+        { done: hasResume, title: "1. Resume / LaTeX Profile", sub: hasResume ? "Parsed & ready" : "Upload resume or folder", tab: "resumes" },
+        { done: hasEmail, title: "2. Gmail Auto-Apply & Tracking", sub: hasEmail ? "SMTP & IMAP configured" : "Add Gmail App Password", tab: "settings" },
+        { done: connectedLoginPortals > 0, title: "3. Job Portals Connected", sub: `${enabledPortals} enabled (${connectedLoginPortals} ready)`, tab: "portals" },
+        { done: jobsCache.length > 0, title: "4. Excel Tracker Active", sub: `${jobsCache.length} jobs tracked`, tab: "tracker" }
+      ];
+      const doneCount = steps.filter(s => s.done).length;
+      document.getElementById("setup-progress-text").textContent = `${doneCount} of ${steps.length} complete`;
+      document.getElementById("setup-checklist").innerHTML = steps.map(s => `
+        <div class="step-box ${s.done ? "done" : ""}">
+          <div>
+            <div class="step-title">${s.done ? "✓" : "○"} ${s.title}</div>
+            <div class="muted">${s.sub}</div>
+          </div>
+          <a class="btn btn-secondary btn-sm" href="#${s.tab}" onclick="switchTab('${s.tab}')">${s.done ? "View" : "Setup →"}</a>
+        </div>
+      `).join("");
+    }
+
+    async function loadResume() {
+      const data = await api("/api/resume");
+      resumeUploaded = !!data.uploaded;
+      const box = document.getElementById("resume-info");
+      if (!data.uploaded) {
+        box.innerHTML = "<span style='color:var(--amber)'>No default resume uploaded yet.</span>";
+        return;
+      }
+      const p = data.profile;
+      const skillsHtml = (p.skills || []).slice(0, 18).map(s => `<span class="pill">${esc(s)}</span>`).join("");
+      box.innerHTML = `
+        <div><strong>${esc(p.filename)}</strong> — ${esc(p.name || "")} (${esc(p.email || "—")})</div>
+        <div class="muted" style="margin:4px 0;">Target Roles: ${esc((p.target_roles || []).join(", ") || "—")}</div>
+        <div>${skillsHtml}</div>
+      `;
+    }
+
+    async function uploadResume() {
+      const inp = document.getElementById("resume-file");
+      if (!inp.files.length) return toast("Select a PDF, DOCX, or TXT file first.");
+      const fd = new FormData();
+      fd.append("file", inp.files[0]);
+      await api("/api/resume", { method: "POST", body: fd });
+      toast("Resume parsed successfully!");
+      await refreshAll();
+    }
+
+    function updateAutoApplyButton(isOn) {
+      const btn = document.getElementById("top-auto-apply-btn");
+      if (!btn) return;
+      btn.textContent = isOn ? "⚡ Auto Apply: ON" : "⚡ Auto Apply: OFF";
+      btn.className = isOn ? "btn-green" : "btn-secondary";
+    }
+
+    async function toggleAutoApply() {
+      const cur = !!(configCache && configCache.automation && configCache.automation.auto_apply !== false);
+      await api("/api/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ automation: { auto_apply: !cur } }),
+      });
+      toast(!cur ? "Auto Apply turned ON!" : "Auto Apply paused (Search & Match only).");
+      await refreshAll();
+    }
+
+    async function quickSaveEngine() {
+      await api("/api/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          automation: {
+            enabled: document.getElementById("eng-enabled").checked,
+            auto_apply: document.getElementById("eng-auto-apply").checked,
+            dry_run: document.getElementById("eng-dry-run").checked,
+            enable_browser_apply: document.getElementById("eng-browser-apply").checked,
+          }
+        }),
+      });
+      toast("Engine mode updated!");
+      await refreshAll();
+    }
+
+    async function loadConfig() {
+      const cfg = await api("/api/config");
+      configCache = cfg;
+      const c = cfg.candidate || {};
+      const a = cfg.automation || {};
+      const e = cfg.email || {};
+
+      document.getElementById("cfg-name").value = c.full_name || "";
+      document.getElementById("cfg-email").value = c.email || "";
+      document.getElementById("cfg-phone").value = c.phone || "";
+      document.getElementById("cfg-location").value = c.location || "India / Remote";
+      document.getElementById("cfg-roles").value = (c.preferred_roles || []).join(", ");
+      document.getElementById("cfg-skills").value = (c.extra_skills || []).join(", ");
+      document.getElementById("cfg-notice-days").value = c.notice_period_days ?? 0;
+      document.getElementById("cfg-current-ctc").value = c.current_ctc_lpa || "0";
+      document.getElementById("cfg-expected-ctc").value = c.expected_ctc_lpa || "5";
+      document.getElementById("cfg-linkedin-url").value = c.linkedin_url || "";
+      document.getElementById("cfg-github-url").value = c.github_url || "";
+      document.getElementById("cfg-relocate").checked = c.willing_to_relocate !== false;
+      document.getElementById("cfg-work-auth").checked = c.work_authorized !== false;
+      document.getElementById("cfg-sponsorship").checked = !!c.require_sponsorship;
+
+      document.getElementById("cfg-min-score").value = a.min_match_score ?? 40;
+      document.getElementById("cfg-max-day").value = a.max_applies_per_day || 30;
+      document.getElementById("cfg-interval").value = a.search_interval_minutes || 30;
+      document.getElementById("cfg-result-days").value = a.expected_result_days || 7;
+      document.getElementById("cfg-apply-delay").value = a.apply_delay_seconds ?? 4;
+      document.getElementById("cfg-action-delay").value = a.action_delay_ms ?? 1200;
+      document.getElementById("cfg-smtp-user").value = e.smtp_user || e.imap_user || "";
+      document.getElementById("cfg-smtp-pass").value = e.smtp_password || e.imap_password || "";
+      document.getElementById("cfg-browser-channel").value = a.browser_channel || "chromium";
+      document.getElementById("cfg-cdp-url").value = a.cdp_url || "";
+      document.getElementById("cfg-enabled").checked = !!a.enabled;
+      document.getElementById("cfg-auto-apply").checked = a.auto_apply !== false;
+      document.getElementById("cfg-dry-run").checked = !!a.dry_run;
+      document.getElementById("cfg-smtp-enabled").checked = !!e.smtp_enabled;
+      document.getElementById("cfg-imap-enabled").checked = !!e.imap_enabled;
+      document.getElementById("cfg-browser-apply").checked = a.enable_browser_apply !== false;
+      document.getElementById("resume-folder-path").value = a.resume_folder_path || "";
+      document.getElementById("auto-sync-folder").checked = a.auto_sync_resume_folder !== false;
+
+      // Engine quick controls
+      document.getElementById("eng-enabled").checked = !!a.enabled;
+      document.getElementById("eng-auto-apply").checked = a.auto_apply !== false;
+      document.getElementById("eng-dry-run").checked = !!a.dry_run;
+      document.getElementById("eng-browser-apply").checked = a.enable_browser_apply !== false;
+      document.getElementById("eng-mode-badge").textContent = a.dry_run ? "Dry-Run" : (a.auto_apply !== false ? "Full Auto-Apply" : "Search Only");
+      const srcs = a.enable_sources || [];
+      document.getElementById("engine-sources-list").innerHTML = srcs.length
+        ? srcs.map(s => `<span class="pill">${esc(s)}</span>`).join("")
+        : "<span class='muted'>No sources enabled.</span>";
+
+      updateAutoApplyButton(a.auto_apply !== false);
+      document.getElementById("excel-path-label").textContent = "Excel File: " + (cfg.excel_path || "job_applications.xlsx");
+    }
+
+    async function saveConfig() {
+      const csv = (id) => document.getElementById(id).value.split(",").map(s => s.trim()).filter(Boolean);
+      const user = document.getElementById("cfg-smtp-user").value.trim();
+      const pass = document.getElementById("cfg-smtp-pass").value;
+
+      await api("/api/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          candidate: {
+            full_name: document.getElementById("cfg-name").value.trim(),
+            email: document.getElementById("cfg-email").value.trim(),
+            phone: document.getElementById("cfg-phone").value.trim(),
+            location: document.getElementById("cfg-location").value.trim(),
+            preferred_roles: csv("cfg-roles"),
+            extra_skills: csv("cfg-skills"),
+            notice_period_days: Number(document.getElementById("cfg-notice-days").value || 0),
+            current_ctc_lpa: document.getElementById("cfg-current-ctc").value.trim() || "0",
+            expected_ctc_lpa: document.getElementById("cfg-expected-ctc").value.trim() || "5",
+            linkedin_url: document.getElementById("cfg-linkedin-url").value.trim(),
+            github_url: document.getElementById("cfg-github-url").value.trim(),
+            willing_to_relocate: document.getElementById("cfg-relocate").checked,
+            work_authorized: document.getElementById("cfg-work-auth").checked,
+            require_sponsorship: document.getElementById("cfg-sponsorship").checked,
+          },
+          email: {
+            smtp_enabled: document.getElementById("cfg-smtp-enabled").checked,
+            smtp_user: user,
+            smtp_password: pass,
+            imap_enabled: document.getElementById("cfg-imap-enabled").checked,
+            imap_user: user,
+            imap_password: pass,
+          },
+          automation: {
+            enabled: document.getElementById("cfg-enabled").checked,
+            auto_apply: document.getElementById("cfg-auto-apply").checked,
+            dry_run: document.getElementById("cfg-dry-run").checked,
+            min_match_score: Number(document.getElementById("cfg-min-score").value || 40),
+            max_applies_per_day: Number(document.getElementById("cfg-max-day").value || 30),
+            search_interval_minutes: Number(document.getElementById("cfg-interval").value || 30),
+            expected_result_days: Number(document.getElementById("cfg-result-days").value || 7),
+            apply_delay_seconds: Number(document.getElementById("cfg-apply-delay").value || 4),
+            action_delay_ms: Number(document.getElementById("cfg-action-delay").value || 1200),
+            enable_browser_apply: document.getElementById("cfg-browser-apply").checked,
+            browser_channel: document.getElementById("cfg-browser-channel").value,
+            cdp_url: document.getElementById("cfg-cdp-url").value.trim(),
+            resume_folder_path: document.getElementById("resume-folder-path").value.trim(),
+            auto_sync_resume_folder: document.getElementById("auto-sync-folder").checked,
+          }
+        }),
+      });
+      toast("All settings saved!");
+      await refreshAll();
+    }
+
+    async function syncResumeFolder() {
+      const folder_path = document.getElementById("resume-folder-path").value.trim();
+      const auto_sync = document.getElementById("auto-sync-folder").checked;
+      if (!folder_path) return toast("Enter a Resume Folder path first.");
+      const res = await api("/api/profiles/sync-folder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ folder_path, auto_sync }),
+      });
+      toast(`Auto-profiled ${res.profiles_created} resume(s) from folder!`);
+      await refreshAll();
+    }
+
+    async function uploadResumeFolder() {
+      const inp = document.getElementById("resume-folder-picker");
+      if (!inp.files || !inp.files.length) return;
+      const fd = new FormData();
+      for (const f of inp.files) fd.append("files", f);
+      const res = await api("/api/profiles/upload-folder", { method: "POST", body: fd });
+      document.getElementById("resume-folder-path").value = res.folder || "";
+      toast(`Imported & auto-profiled ${res.profiles_created} resume(s) from folder!`);
+      await refreshAll();
+    }
+
+    async function loadProfiles() {
+      const data = await api("/api/profiles");
+      sampleLatexCache = data.sample_latex || "";
+      profilesCache = data.items || [];
+      document.getElementById("nav-profiles-count").textContent = profilesCache.length || (resumeUploaded ? 1 : 0);
+      document.getElementById("latex-compiler-badge").textContent = "PDF Engine: " + (data.compiler || "chromium-latex-pdf");
+
+      const listEl = document.getElementById("profiles-list");
+      if (!profilesCache.length) {
+        listEl.innerHTML = `<div class="muted">No multi-profile slots yet. Scan a folder or create one in LaTeX PDF Studio.</div>`;
+        return;
+      }
+      listEl.innerHTML = profilesCache.map(p => `
+        <article class="portal-card ${p.active ? "enabled" : ""}">
+          <div class="portal-head">
+            <strong>${esc(p.profile_name)}</strong>
+            <span class="badge ${p.active ? "b-ok" : "b-warn"}">${p.active ? "Active" : "Paused"}</span>
+          </div>
+          <div class="muted">Roles: ${esc((p.target_roles || []).join(", ") || "From resume")} · ${p.latex_code ? "LaTeX → Tailored PDF" : (p.resume_path ? "File Resume" : "No file")}</div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input type="file" id="pfile-${p.profile_id}" accept=".pdf,.docx,.txt,.tex" aria-label="Upload file for ${esc(p.profile_name)}" style="font-size:12px;" />
+            <button type="button" class="btn-secondary btn-sm" onclick="uploadProfileFile('${p.profile_id}')">Upload</button>
+          </div>
+          <div class="portal-btns">
+            <button type="button" class="btn-secondary btn-sm" onclick="toggleProfileSlot('${p.profile_id}')">${p.active ? "Pause" : "Activate"}</button>
+            <button type="button" class="btn-primary btn-sm" onclick="editProfileSlot('${p.profile_id}')">Open in LaTeX</button>
+            <button type="button" class="btn-secondary btn-sm" style="color:#fca5a5" onclick="deleteProfileSlot('${p.profile_id}')">Delete</button>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    function loadSampleLatex() { if (sampleLatexCache) document.getElementById("prof-latex").value = sampleLatexCache; }
+
+    function clearProfileForm() {
+      ["prof-id", "prof-name", "prof-roles", "prof-skills", "prof-latex"].forEach(id => document.getElementById(id).value = "");
+      document.getElementById("prof-active").checked = true;
+      document.getElementById("prof-tailor").checked = true;
+    }
+
+    function editProfileSlot(pid) {
+      const p = profilesCache.find(x => x.profile_id === pid);
+      if (!p) return;
+      document.getElementById("prof-id").value = p.profile_id;
+      document.getElementById("prof-name").value = p.profile_name;
+      document.getElementById("prof-roles").value = (p.target_roles || []).join(", ");
+      document.getElementById("prof-skills").value = (p.extra_skills || []).join(", ");
+      document.getElementById("prof-latex").value = p.latex_code || "";
+      document.getElementById("prof-active").checked = !!p.active;
+      document.getElementById("prof-tailor").checked = !!p.tailor_latex_per_jd;
+      switchTab("latex");
+      toast(`Loaded '${p.profile_name}' into LaTeX Studio.`);
+    }
+
+    async function toggleProfileSlot(pid) {
+      await api(`/api/profiles/${pid}/toggle`, { method: "POST" });
+      toast("Profile status updated.");
+      await refreshAll();
+    }
+
+    async function saveProfileSlot() {
+      const name = document.getElementById("prof-name").value.trim();
+      if (!name) return toast("Please enter a Profile Name.");
+      const csv = (id) => document.getElementById(id).value.split(",").map(s => s.trim()).filter(Boolean);
+      const res = await api("/api/profiles", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profile_id: document.getElementById("prof-id").value.trim() || null,
+          profile_name: name,
+          active: document.getElementById("prof-active").checked,
+          target_roles: csv("prof-roles"),
+          extra_skills: csv("prof-skills"),
+          latex_code: document.getElementById("prof-latex").value,
+          tailor_latex_per_jd: document.getElementById("prof-tailor").checked,
+        }),
+      });
+      document.getElementById("prof-id").value = res.profile.profile_id;
+      toast(`Profile '${name}' saved!`);
+      await refreshAll();
+    }
+
+    async function uploadProfileFile(pid) {
+      const inp = document.getElementById(`pfile-${pid}`);
+      if (!inp.files.length) return toast("Choose a file first.");
+      const fd = new FormData();
+      fd.append("file", inp.files[0]);
+      await api(`/api/profiles/${pid}/resume`, { method: "POST", body: fd });
+      toast("Profile file uploaded!");
+      await refreshAll();
+    }
+
+    async function deleteProfileSlot(pid) {
+      await api(`/api/profiles/${pid}`, { method: "DELETE" });
+      toast("Profile deleted.");
+      await refreshAll();
+    }
+
+    async function previewTailoredPdf() {
+      const pid = document.getElementById("prof-id").value.trim() || "preview";
+      const latex_code = document.getElementById("prof-latex").value.trim();
+      if (!latex_code) return toast("Paste LaTeX code or click 'Load Sample LaTeX' first.");
+      toast("Compiling JD-tailored PDF...");
+      const res = await fetch(`/api/profiles/${encodeURIComponent(pid)}/preview-pdf`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          job_title: "Java Spring Boot Backend Engineer",
+          company: "CloudScale Tech",
+          job_description: "Seeking Java, Spring Boot, PostgreSQL, Docker, CI/CD, Microservices engineer.",
+          latex_code,
+        }),
+      });
+      if (!res.ok) return toast("PDF compilation failed.");
+      window.open(URL.createObjectURL(await res.blob()), "_blank");
+    }
+
+    async function loadPortals() {
+      const data = await api("/api/portals");
+      portalsCache = data.items || [];
+      document.getElementById("nav-portals-count").textContent = portalsCache.filter(p => p.enabled).length;
+      renderPortals();
+    }
+
+    async function verifyAllPortals() {
+      toast("Verifying enabled browser portal sessions...");
+      const res = await api("/api/portals/verify-all", { method: "POST" });
+      const okCount = (res.checked || []).filter(x => x.ok).length;
+      toast(`Verified ${(res.checked || []).length} portal(s): ${okCount} connected.`);
+      await refreshAll();
+    }
+
+    function renderPortals() {
+      const q = (document.getElementById("portal-search").value || "").trim().toLowerCase();
+      const flt = document.getElementById("portal-filter").value;
+      const filtered = portalsCache.filter(p => {
+        if (q && !p.name.toLowerCase().includes(q) && !p.description.toLowerCase().includes(q)) return false;
+        if (flt === "ENABLED" && !p.enabled) return false;
+        if (flt === "CONNECTED" && !(p.kind === "api" || p.session_saved)) return false;
+        if (flt === "LOGIN" && p.kind !== "browser") return false;
+        if (flt === "API" && p.kind !== "api") return false;
+        return true;
+      });
+
+      const grid = document.getElementById("portals-grid");
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="muted">No portals match your filter.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(p => {
+        const badge = p.kind === "api"
+          ? `<span class="badge b-info">Public API ✓</span>`
+          : (p.session_saved ? `<span class="badge b-ok">Connected ✓</span>` : `<span class="badge b-warn">Sign In Needed</span>`);
+        const methodOpts = (p.supported_login_methods || ["browser_session"]).map(m =>
+          `<option value="${m}" ${m === p.login_via ? "selected" : ""}>${LOGIN_LABELS[m] || m}</option>`
+        ).join("");
+        const showCreds = p.kind === "browser" && p.login_via === "credentials";
+        const body = p.kind === "browser" ? `
+          <div>
+            <label class="field-label" for="pmethod-${p.portal_id}">Login Via</label>
+            <select id="pmethod-${p.portal_id}" onchange="onPortalMethodChange('${p.portal_id}')">${methodOpts}</select>
+          </div>
+          <div id="creds-${p.portal_id}" style="display:${showCreds ? "grid" : "none"}; grid-template-columns:1fr 1fr; gap:6px;">
+            <input type="text" id="puser-${p.portal_id}" aria-label="${esc(p.name)} email" placeholder="Email / Phone" value="${esc(p.username)}" />
+            <input type="password" id="ppass-${p.portal_id}" aria-label="${esc(p.name)} password" placeholder="Password" value="${esc(p.password)}" />
+          </div>
+          <div class="portal-btns">
+            <button type="button" class="btn-primary btn-sm" onclick="openSameBrowser('${esc(p.login_url)}')">🌐 Open Tab</button>
+            <button type="button" class="btn-secondary btn-sm" onclick="loginPortal('${p.portal_id}')">🔑 Shared Tab</button>
+            <button type="button" class="btn-secondary btn-sm" onclick="openCookieModal('${p.portal_id}', '${esc(p.name)}')">📋 Cookies</button>
+            <button type="button" class="btn-secondary btn-sm" onclick="savePortal('${p.portal_id}')">Save</button>
+            ${p.session_saved ? `<button type="button" class="btn-secondary btn-sm" onclick="logoutPortal('${p.portal_id}')">Logout</button>` : ""}
+            ${p.is_custom ? `<button type="button" class="btn-secondary btn-sm" style="color:#fca5a5" onclick="deleteCustomPortal('${p.portal_id}')">Delete</button>` : ""}
+          </div>
+        ` : `
+          <div class="muted">Automatic public feed — works without login.</div>
+          <div class="portal-btns"><button type="button" class="btn-secondary btn-sm" onclick="savePortal('${p.portal_id}')">Save</button></div>
+        `;
+
+        return `
+          <article class="portal-card ${p.enabled ? "enabled" : ""}">
+            <div class="portal-head">
+              <label class="check-item" style="font-weight:700;">
+                <input type="checkbox" id="pen-${p.portal_id}" ${p.enabled ? "checked" : ""} onchange="savePortal('${p.portal_id}')" />
+                ${esc(p.name)}
+              </label>
+              ${badge}
+            </div>
+            <div class="muted">${esc(p.description)}</div>
+            ${body}
+          </article>
+        `;
+      }).join("");
+    }
+
+    function onPortalMethodChange(pid) {
+      const sel = document.getElementById(`pmethod-${pid}`);
+      const creds = document.getElementById(`creds-${pid}`);
+      if (creds) creds.style.display = sel.value === "credentials" ? "grid" : "none";
+    }
+
+    function collectPortalPayload(pid) {
+      const payload = { enabled: document.getElementById(`pen-${pid}`).checked };
+      const m = document.getElementById(`pmethod-${pid}`);
+      if (m) payload.login_via = m.value;
+      const u = document.getElementById(`puser-${pid}`);
+      const pw = document.getElementById(`ppass-${pid}`);
+      if (u) payload.username = u.value.trim();
+      if (pw) payload.password = pw.value;
+      return payload;
+    }
+
+    async function savePortal(pid) {
+      await api(`/api/portals/${pid}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(collectPortalPayload(pid)),
+      });
+      toast("Portal updated!");
+      await refreshAll();
+    }
+
+    function openSameBrowser(url) {
+      window.open(url, "_blank", "noopener");
+      toast("Opened login in a new tab of this browser!");
+    }
+
+    async function loginPortal(pid) {
+      const res = await api(`/api/portals/${pid}/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(collectPortalPayload(pid)),
+      });
+      toast(res.message || "Opening tab in shared browser...");
+      setTimeout(loadPortals, 6000);
+    }
+
+    async function logoutPortal(pid) {
+      await api(`/api/portals/${pid}/logout`, { method: "POST" });
+      toast("Session cleared.");
+      await refreshAll();
+    }
+
+    function openCookieModal(pid, name) {
+      activeCookiePortalId = pid;
+      document.getElementById("cookie-modal-title").textContent = `Import Cookies for ${name}`;
+      document.getElementById("cookie-json-input").value = "";
+      document.getElementById("cookie-modal").classList.add("open");
+    }
+
+    async function submitImportCookies() {
+      const txt = document.getElementById("cookie-json-input").value.trim();
+      if (!txt || !activeCookiePortalId) return toast("Paste cookies JSON first.");
+      const res = await api(`/api/portals/${activeCookiePortalId}/import-cookies`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cookies_json: txt }),
+      });
+      closeModal("cookie-modal");
+      toast(res.verified === false ? (res.message || "Cookies imported, session check failed.") : `Verified & imported ${res.imported} cookies!`);
+      await refreshAll();
+    }
+
+    function openCustomPortalModal() { document.getElementById("custom-portal-modal").classList.add("open"); }
+
+    async function addCustomPortal() {
+      const name = document.getElementById("cp-name").value.trim();
+      const login_url = document.getElementById("cp-login-url").value.trim();
+      const search_url_template = document.getElementById("cp-search-url").value.trim();
+      const login_via = document.getElementById("cp-login-via").value;
+      if (!name || !login_url || !search_url_template) return toast("Please fill all fields.");
+      await api("/api/portals/custom", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, login_url, search_url_template, login_via }),
+      });
+      closeModal("custom-portal-modal");
+      toast(`Added ${name}!`);
+      await refreshAll();
+    }
+
+    async function deleteCustomPortal(pid) {
+      await api(`/api/portals/custom/${pid}`, { method: "DELETE" });
+      toast("Custom website removed.");
+      await refreshAll();
+    }
+
+    async function loadJobs() {
+      const data = await api("/api/jobs");
+      if (!allStatuses.length && data.statuses) {
+        allStatuses = data.statuses;
+        document.getElementById("status-filter").innerHTML = `<option value="ALL">All Statuses</option>` +
+          allStatuses.map(s => `<option value="${s}">${s}</option>`).join("");
+      }
+
+      jobsCache = data.items || [];
+      categoryCountsCache = data.categories || {};
+      const catNames = Object.keys(categoryCountsCache).sort();
+      const catSelect = document.getElementById("category-filter");
+      const prevCat = catSelect.value || "ALL";
+      catSelect.innerHTML = `<option value="ALL">All Stop Categories</option>` +
+        catNames.map(c => `<option value="${esc(c)}">${esc(c)} (${categoryCountsCache[c]})</option>`).join("");
+      catSelect.value = catNames.includes(prevCat) ? prevCat : "ALL";
+
+      const stoppedJobs = jobsCache.filter(x => !!x.stop_category && x.stop_category !== "Employer Rejected");
+      document.getElementById("nav-jobs-count").textContent = jobsCache.length;
+      document.getElementById("nav-stopped-count").textContent = stoppedJobs.length;
+      document.getElementById("stat-total").textContent = jobsCache.length;
+      document.getElementById("stat-applied").textContent = jobsCache.filter(x => x.status === "Applied" || x.status === "Email Confirmed").length;
+      document.getElementById("stat-interviews").textContent = jobsCache.filter(x => x.status === "Interview Scheduled" || x.status === "Offer Received").length;
+      document.getElementById("stat-action").textContent = stoppedJobs.length;
+
+      const recentEl = document.getElementById("overview-recent-jobs");
+      recentEl.innerHTML = !jobsCache.length
+        ? `<span class="muted">No applications tracked yet. Click <strong>▶ Run Cycle</strong> to begin.</span>`
+        : jobsCache.slice(0, 5).map(j => `
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border); gap:10px;">
+            <div>
+              <strong>${esc(j.title)}</strong> <span class="muted">at ${esc(j.company)}</span>
+              <div class="muted">${esc(j.source)} · Match ${j.match_score}%${j.stop_category ? " · " + esc(j.stop_category) : ""}</div>
+            </div>
+            <span class="badge ${statusBadgeClass(j.status)}">${esc(j.status)}</span>
+          </div>
+        `).join("");
+
+      renderStopCategories();
+      renderStoppedTable();
+      renderJobsTable();
+    }
+
+    function selectStopCategory(cat, goTab = false) {
+      selectedStopCategory = cat;
+      renderStopCategories();
+      renderStoppedTable();
+      if (goTab) switchTab("stopped");
+    }
+
+    function renderStopCategories() {
+      const entries = Object.entries(categoryCountsCache).filter(([c]) => c !== "Employer Rejected").sort((a, b) => b[1] - a[1]);
+      const ov = document.getElementById("overview-stop-categories");
+      const sg = document.getElementById("stopped-categories-grid");
+
+      if (!entries.length) {
+        const empty = `<div class="muted">No stopped applications detected — everything matched is applied or cleanly processed!</div>`;
+        ov.innerHTML = empty;
+        sg.innerHTML = empty;
+        return;
+      }
+
+      ov.innerHTML = entries.map(([cat, cnt]) => `
+        <div class="cat-card" onclick="selectStopCategory('${esc(cat)}', true)">
+          <div class="cat-head">
+            <strong>${esc(cat)}</strong>
+            <span class="badge b-warn">${cnt}</span>
+          </div>
+          <div class="muted" style="font-size:12px;">${esc(CATEGORY_HINTS[cat] || "Open Stopped Categories tab to inspect or retry.")}</div>
+        </div>
+      `).join("");
+
+      sg.innerHTML = entries.map(([cat, cnt]) => `
+        <div class="cat-card ${selectedStopCategory === cat ? "selected" : ""}" onclick="selectStopCategory('${esc(cat)}')">
+          <div class="cat-head">
+            <strong>${esc(cat)}</strong>
+            <span class="badge ${selectedStopCategory === cat ? "b-info" : "b-warn"}">${cnt}</span>
+          </div>
+          <div class="muted" style="font-size:12px;">${esc(CATEGORY_HINTS[cat] || "Stopped for review.")}</div>
+        </div>
+      `).join("");
+
+      document.getElementById("retry-selected-cat-btn").textContent = selectedStopCategory === "ALL"
+        ? "⚡ Retry All Pending"
+        : `⚡ Retry '${selectedStopCategory}'`;
+    }
+
+    function renderStoppedTable() {
+      const q = (document.getElementById("stopped-search").value || "").trim().toLowerCase();
+      const stopped = jobsCache.filter(j => {
+        if (!j.stop_category || j.stop_category === "Employer Rejected") return false;
+        if (selectedStopCategory !== "ALL" && j.stop_category !== selectedStopCategory) return false;
+        if (q && !(`${j.title} ${j.company} ${j.stop_category} ${j.status_notes || ""}`).toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      document.getElementById("stopped-list-title").textContent = selectedStopCategory === "ALL"
+        ? `All Stopped / Paused Jobs (${stopped.length})`
+        : `${selectedStopCategory} (${stopped.length})`;
+
+      const tbody = document.getElementById("stopped-tbody");
+      if (!stopped.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="muted">No stopped applications in this category.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = stopped.map(j => `
+        <tr>
+          <td>
+            <strong>${esc(j.title)}</strong><br/>
+            <span class="muted">${esc(j.company)}</span>
+          </td>
+          <td><span class="badge ${statusBadgeClass(j.status)}">${esc(j.stop_category)}</span></td>
+          <td><span class="muted">${esc(j.status_notes || j.apply_method)}</span></td>
+          <td>
+            ${esc(j.source)}
+            ${j.profile_name ? `<br/><span class="pill">${esc(j.profile_name)}</span>` : ""}
+          </td>
+          <td style="white-space:nowrap;">
+            <button type="button" class="btn-primary btn-sm" onclick="applySingleJob('${j.job_id}')">⚡ Retry</button>
+            <a class="btn btn-secondary btn-sm" href="${esc(j.apply_url || j.job_url)}" target="_blank" rel="noopener">Open ↗</a>
+            <button type="button" class="btn-secondary btn-sm" style="color:#fca5a5" onclick="deleteJob('${j.job_id}')">✕</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    async function retrySelectedCategory() {
+      const param = selectedStopCategory !== "ALL" ? `?category=${encodeURIComponent(selectedStopCategory)}` : "";
+      toast("Retrying stopped jobs...");
+      const res = await api(`/api/jobs/apply-pending${param}`, { method: "POST" });
+      toast(`Processed ${res.processed}: ${res.applied} applied, ${res.needs_review} still paused.`);
+      await refreshAll();
+    }
+
+    function renderJobsTable() {
+      const q = (document.getElementById("job-search").value || "").trim().toLowerCase();
+      const st = document.getElementById("status-filter").value;
+      const cat = document.getElementById("category-filter").value;
+
+      const filtered = jobsCache.filter(j => {
+        if (st && st !== "ALL" && j.status !== st) return false;
+        if (cat && cat !== "ALL" && (j.stop_category || "") !== cat) return false;
+        if (q && !(`${j.title} ${j.company} ${j.source} ${j.stop_category || ""} ${j.status_notes || ""}`).toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById("jobs-tbody");
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="muted">No matching job records found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(j => {
+        const dt = (j.applied_at || "").slice(0, 16).replace("T", " ");
+        const opts = allStatuses.map(s => `<option value="${s}" ${s === j.status ? "selected" : ""}>${s}</option>`).join("");
+        return `
+          <tr>
+            <td>
+              <strong>${esc(j.title)}</strong><br/>
+              <span class="muted">${esc(j.company)}</span>
+              ${j.status_notes ? `<div class="muted" style="font-size:12px;margin-top:2px;">${esc(j.status_notes)}</div>` : ""}
+            </td>
+            <td>
+              ${esc(j.source)}
+              ${j.profile_name ? `<br/><span class="pill">${esc(j.profile_name)}</span>` : ""}
+              ${j.resume_used ? `<div class="muted" style="font-size:11.5px;">📄 ${esc(j.resume_used)}</div>` : ""}
+            </td>
+            <td><strong>${j.match_score}%</strong></td>
+            <td>${dt}</td>
+            <td>${esc(j.expected_result_date)}</td>
+            <td>
+              ${j.stop_category ? `<span class="badge b-warn">${esc(j.stop_category)}</span><br/>` : ""}
+              <span class="muted">${esc(j.status_channel)}</span>
+            </td>
+            <td><select aria-label="Status for ${esc(j.title)}" onchange="updateStatus('${j.job_id}', this.value)">${opts}</select></td>
+            <td style="white-space:nowrap;">
+              <button type="button" class="btn-primary btn-sm" onclick="applySingleJob('${j.job_id}')">⚡ Apply</button>
+              <a class="btn btn-secondary btn-sm" href="${esc(j.apply_url || j.job_url)}" target="_blank" rel="noopener">Open ↗</a>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function updateStatus(jobId, status) {
+      await api(`/api/jobs/${jobId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      toast("Status saved to Excel!");
+      await refreshAll();
+    }
+
+    async function deleteJob(jobId) {
+      await api(`/api/jobs/${jobId}/dismiss`, { method: "POST" });
+      toast("Job removed from queue.");
+      await refreshAll();
+    }
+
+    async function applySingleJob(jobId) {
+      toast("Applying to job using best matching profile...");
+      const res = await api(`/api/jobs/${jobId}/apply`, { method: "POST" });
+      toast(`Result: ${res.status}`);
+      await refreshAll();
+    }
+
+    async function applyPendingJobs() {
+      toast("Applying to pending jobs (up to 10)...");
+      const res = await api("/api/jobs/apply-pending", { method: "POST" });
+      toast(`Processed ${res.processed}: ${res.applied} applied, ${res.needs_review} stopped/paused.`);
+      await refreshAll();
+    }
+
+    async function openExcelLocal() {
+      const res = await api("/api/excel/open", { method: "POST" });
+      toast(res.ok ? "Opening job_applications.xlsx in Excel!" : (res.message || "Excel file ready for download."));
+    }
+
+    async function runNow() {
+      toast("Running job search & auto-apply cycle...");
+      const res = await api("/api/run-now", { method: "POST" });
+      toast(`Cycle finished: ${res.jobs_fetched} fetched, ${res.jobs_applied} applied, ${res.jobs_action_needed} paused.`);
+      await refreshAll();
+    }
+
+    async function syncEmail() {
+      toast("Scanning inbox for interview & offer updates...");
+      const res = await api("/api/sync-email", { method: "POST" });
+      toast(`Inbox sync done: ${res.emails_checked} emails scanned, ${res.statuses_updated} updated.`);
+      await refreshAll();
+    }
+
+    async function refreshAll() {
+      await Promise.all([loadStatus(), loadResume(), loadConfig(), loadProfiles(), loadPortals(), loadJobs(), loadCapabilities()]);
+      renderChecklist();
+    }
+
+    const initialTab = window.location.hash.replace("#", "");
+    if (initialTab) switchTab(initialTab);
+    refreshAll();
+  </script>
+</body>
+</html>

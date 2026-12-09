@@ -1,0 +1,52 @@
+# Python / Virtual Environment / Tests
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.Python
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environment & Local Secrets
+.env
+.env.*
+
+# Runtime State, Secrets & Browser Sessions (Never commit cookies, credentials, or logs)
+data/
+data/config.json
+data/state.json
+data/resume_profile.json
+data/browser_profiles/
+data/edge_shared_profile/
+data/logs/
+data/tracker/
+data/resume/
+data/tailored_resumes/
+
+# Personal Resumes, Trackers & Logs
+resumes/
+*.xlsx
+*.xls
+*.log
+~$*
+
+# LaTeX Intermediate Build Artifacts
+*.aux
+*.fdb_latexmk
+*.fls
+*.out
+*.synctex.gz
+*.toc
+
+# OS & Editor Files
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
